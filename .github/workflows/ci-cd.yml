@@ -1,72 +1,118 @@
-name: Smart Expense Manager V2 CI/CD Pipeline
+name: Smart Expense Manager V2 CI
 
 on:
   push:
     branches: [ main, master, 'feature/*' ]
   pull_request:
     branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-test:
-    name: Build, Test & Coverage
+  backend:
+    name: Backend tests
     runs-on: ubuntu-latest
-
     services:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: smart_expense_manager_test
-        ports:
-          - 3306:3306
-        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
-
+          MYSQL_DATABASE: smart_expense_manager_ci
+          MYSQL_ROOT_PASSWORD: ci-only-password
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-password --silent"
+          --health-interval=10s --health-timeout=5s --health-retries=10
       redis:
         image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: --health-cmd="redis-cli ping" --health-interval=10s --health-timeout=5s --health-retries=5
-
+        ports: ['6379:6379']
+    env:
+      RUN_MYSQL_SCHEMA_TESTS: 'true'
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/smart_expense_manager_ci?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ci-only-password
+      JWT_SECRET: ContinuousIntegrationOnlySigningKeyNotForDeploymentMustBeAtLeast64BytesLong1234567890
+      APP_PUBLIC_BASE_URL: http://localhost:3000
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '21'
-          distribution: 'temurin'
+          distribution: temurin
           cache: maven
-
-      - name: Build with Maven
-        run: mvn clean compile -B
-
-      - name: Run Unit & Integration Tests
-        run: mvn test -B -Ptest
-
-      - name: Generate JaCoCo Coverage Report
-        run: mvn jacoco:report -B
-
-      - name: Upload Coverage Artifacts
-        uses: actions/upload-artifact@v4
+      - name: Test
+        run: mvn -B -ntp verify
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: code-coverage-report
+          name: jacoco-report
           path: target/site/jacoco/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-build-and-test-results
+          path: |
+            target/*.jar
+            target/surefire-reports
 
-  docker-build:
-    name: Build & Push Docker Image
-    needs: build-and-test
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run lint
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/dist
+
+  dependencies:
+    name: Dependency vulnerability scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci && npm audit --omit=dev --audit-level=high
+        working-directory: frontend
+      - name: Backend dependency resolution
+        run: mvn -B -ntp -DskipTests dependency:tree -DoutputType=text
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-scan
+          path: target/dependency-check-report.html
+          if-no-files-found: ignore
+
+  docker:
+    name: Docker images
+    needs: [backend, frontend, dependencies]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build Docker Container
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build backend and frontend images
         run: |
-          docker build -t smart-expense-manager:v2.0.0 .
-          echo "Docker image built successfully"
+          docker build -t smart-expense-manager:v3.0.0 .
+          docker build -t smart-expense-frontend:v3.0.0 ./frontend

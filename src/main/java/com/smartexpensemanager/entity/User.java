@@ -23,6 +23,7 @@ public class User {
     private String password;
 
     @Enumerated(EnumType.STRING)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
     @Column(nullable = false)
     private Role role = Role.USER;
 
@@ -40,6 +41,15 @@ public class User {
 
     @Column(name = "reset_password_token_expires_at")
     private LocalDateTime resetPasswordTokenExpiresAt;
+
+    @Column(name = "totp_secret", length = 32)
+    private String totpSecret;
+
+    @Column(name = "totp_enabled", nullable = false)
+    private Boolean totpEnabled = false;
+
+    @Column(name = "totp_recovery_codes", length = 2000)
+    private String totpRecoveryCodes;
 
     @Version
     @Column(nullable = false)
@@ -115,6 +125,13 @@ public class User {
 
     public LocalDateTime getResetPasswordTokenExpiresAt() { return resetPasswordTokenExpiresAt; }
     public void setResetPasswordTokenExpiresAt(LocalDateTime resetPasswordTokenExpiresAt) { this.resetPasswordTokenExpiresAt = resetPasswordTokenExpiresAt; }
+
+    public String getTotpSecret() { return totpSecret; }
+    public void setTotpSecret(String totpSecret) { this.totpSecret = totpSecret; }
+    public Boolean getTotpEnabled() { return totpEnabled; }
+    public void setTotpEnabled(Boolean totpEnabled) { this.totpEnabled = totpEnabled; }
+    public String getTotpRecoveryCodes() { return totpRecoveryCodes; }
+    public void setTotpRecoveryCodes(String totpRecoveryCodes) { this.totpRecoveryCodes = totpRecoveryCodes; }
 
     public Long getVersion() { return version; }
     public void setVersion(Long version) { this.version = version; }

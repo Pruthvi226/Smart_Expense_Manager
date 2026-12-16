@@ -1,127 +1,68 @@
-# 🚀 Smart Expense Manager V2 – Premium Enterprise FinTech Platform
+# Smart Expense Manager
 
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/)
-[![React](https://img.shields.io/badge/React-19-blue.svg)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-8.2-purple.svg)](https://vitejs.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.3-38B2AC.svg)](https://tailwindcss.com/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0-blue.svg)](https://www.mysql.com/)
-[![Redis](https://img.shields.io/badge/Redis-7-red.svg)](https://redis.io/)
-[![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-3.7-black.svg)](https://kafka.apache.org/)
-[![Docker](https://img.shields.io/badge/Docker-Enabled-2496ED.svg)](https://www.docker.com/)
+A React/TypeScript expense workspace with a Spring Boot REST API, MySQL persistence, Redis caching, and optional Kafka publishing.
 
-An **enterprise-grade, high-performance, AI-native financial management platform** built with a modern React 19 TypeScript frontend and a scalable Spring Boot 3 Java 21 microservice backend. Smart Expense Manager V2 provides modern financial experience comparable to **Stripe, Linear, Ramp, Mercury, and Notion**.
+Implemented features include registration and login, token refresh, emailed password recovery, expense/income CRUD, monthly category budgets, dashboards, reports, CSV exports, local financial insights, and persisted notifications. Demo mode is isolated from the live API.
 
----
+## Run locally
 
-## 📌 Full-Stack Architecture Blueprint
+Use this directory as the project root. Requirements: Java 21 or newer, Maven, Node.js 22, npm.
 
-```mermaid
-graph TD
-    User[User / Client Browser] --> |HTTP/2 + JWT + Idempotency-Key| Nginx[Nginx Reverse Proxy / Port 3000]
-    Nginx --> |Static Assets| ReactApp[React 19 + TS Enterprise SPA]
-    Nginx --> |/api/v1 Proxy| Gateway[Spring Security + JwtAuthFilter]
-    Gateway --> |Rate Limiting & Token Auth| Controller[REST Controllers]
-    Controller --> |DTO & Validation| Service[Service Layer]
-    Service --> |Idempotency & Cache Check| Redis[(Redis 7 Cache)]
-    Service --> |Optimistic Lock @Version| Repo[Spring Data JPA Repositories]
-    Repo --> |Flyway Migrations| DB[(MySQL 8 Database)]
-    Service --> |Domain Events| EventBus[Spring Event Publisher]
-    EventBus --> |Kafka Producer| Kafka[Apache Kafka Cluster]
-    Kafka --> |Async Consumers| AnalyticsListener[Analytics Engine]
-    Kafka --> |Async Consumers| NotificationListener[Notification Service]
-    Kafka --> |Async Consumers| AuditListener[Compliance Audit Logger]
+```powershell
+mvn verify
+java -jar target/smart-expense-manager-2.0.0.jar --spring.profiles.active=dev --server.address=127.0.0.1
 ```
 
----
+In a separate terminal:
 
-## ⚙️ Tech Stack & Systems
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
 
-| Layer | Technology | Purpose |
-|---|---|---|
-| **Frontend Framework** | React 19, TypeScript, Vite 8 | Premium FinTech SPA, Dark glassmorphism, responsive grid |
-| **Styling & UI** | Tailwind CSS v4, Lucide Icons, Recharts | Enterprise design system, interactive financial charts |
-| **Backend Core** | Java 21, Spring Boot 3.3.2 | High-concurrency microservice engine & dependency injection |
-| **Security & Auth** | Spring Security, JWT, BCrypt | Stateless Authentication, Token Rotation, 2FA, Session Management |
-| **Database** | MySQL 8.0, Spring Data JPA | Relational persistence, connection pooling (HikariCP), B-Tree indexes |
-| **Database Migrations**| Flyway Migration | Version-controlled database schema migrations (`V1`, `V2`) |
-| **Caching & Rate Limit**| Redis 7, Spring Cache | Low-latency response caching (<100ms) & Token Bucket rate limiting |
-| **Event Streaming** | Apache Kafka 3.7 (KRaft) | Asynchronous domain event publishing & consumer decoupling |
-| **AI Advisory Engine** | Rule Engine + OpenAI Integration | Cashflow velocity analysis, automatic merchant categorization, AI query engine |
-| **Observability** | Actuator, Micrometer, Prometheus, Grafana | Real-time health probes, JVM metrics, custom metric dashboards |
-| **Containerization** | Docker, Nginx, Docker Compose | Multi-stage container builds & full-stack 1-command orchestration |
+Use the Vite URL printed in the terminal. The development API uses an in-memory H2 database: restarting erases its data. Redis and Kafka are not needed in this profile. Email delivery is disabled by default; password recovery needs configured SMTP and APP_MAIL_ENABLED=true. The development signing key is only for local use.
 
----
+For a sample-data demonstration, open the frontend with ?demo=1. Demo mutations stay in the browser; they are not submitted to the backend.
 
-## 🔥 Feature Highlights
+## Verification
 
-### 🎨 Frontend & Application Features
-1. **Interactive Dashboard**: Real-time cashflow velocity charts, 4 interactive KPI cards, budget health indicator, and recent transaction table.
-2. **Transactions & Outflows**: Column sorting, pagination, date/amount range filters, multi-select bulk operations, and CSV export.
-3. **Category Budget Planner**: Set and adjust monthly spending caps per category, over-limit alerts, and interactive `BudgetModal`.
-4. **Financial Analytics**: Trajectory charts, category breakdown pie charts, and printable PDF reports.
-5. **AI Copilot Drawer & Page**: Interactive AI financial advisor for natural language queries and spending forecasting.
-6. **Command Palette (`Ctrl+K`)**: Global search & quick execution launcher covering all navigation targets and actions.
-7. **Notification Center**: Real-time notification drawer with unread badges, mark all read, and filterable alert types.
-8. **Settings Suite**: Profile management with avatar upload, security settings with password strength meter & 2FA, appearance controls, active session revocation, API key generation/copying/revocation, multi-format data export (CSV, JSON, PDF, Excel), and danger zone actions.
+```powershell
+mvn verify
+cd frontend
+npm test
+npm run lint
+npm run build
+npm audit --omit=dev --audit-level=high
+```
 
-### 🛡️ Enterprise Backend & Security
-1. **Idempotent API Transactions**: SHA-256 fingerprinting on `Idempotency-Key` headers prevents duplicate billing or expense entries.
-2. **Concurrency Control**: JPA `@Version` optimistic locking prevents race conditions under high concurrent traffic.
-3. **Event-Driven Microservices**: Asynchronous Kafka consumers for analytics, notifications, and compliance logging.
-4. **Token Bucket Rate Limiting**: In-memory and Redis-backed rate limiting to defend against brute force and DDoS attacks.
+The backend suite includes HTTP integration tests for authorization, account lockout, recovery, budgets, idempotency, notifications, and transaction rollback. A separate production MySQL/Flyway test runs only when RUN_MYSQL_SCHEMA_TESTS=true and database/Redis environment variables are provided; CI configures these services.
 
----
+## Container setup
 
-## 🐳 Quick Start with Docker Compose
+Read [deployment instructions](docs/DEPLOYMENT.md) before starting containers. Copy .env.example to .env and supply unique database, JWT, and Grafana secrets. Production refuses missing signing/database settings. The JWT secret must be at least 64 UTF-8 bytes.
 
-Spin up the complete full-stack environment (React Frontend, Spring Boot App, MySQL 8, Redis 7, Kafka, Kafka UI, Prometheus, Grafana) with a single command:
-
-```bash
+```powershell
+Copy-Item .env.example .env
+# Fill required values in .env before running:
+docker compose config --quiet
 docker compose up --build -d
 ```
 
-### 🌐 Service Endpoints:
-- 💻 **Frontend Web App**: `http://localhost:3000`
-- ⚙️ **Spring Boot API**: `http://localhost:8080`
-- 📚 **Swagger API Docs**: `http://localhost:8080/swagger-ui.html`
-- 📊 **Kafka UI**: `http://localhost:8085`
-- 📈 **Prometheus Metrics**: `http://localhost:9090`
-- 📉 **Grafana Dashboard**: `http://localhost:3001` (User: `admin` / Password: `admin`)
+Ports bind to localhost by default. Public deployment requires an HTTPS reverse proxy, SMTP, backups, and completed release checks. The existing local Docker application has been updated; see [local deployment evidence](docs/LOCAL_DEPLOYMENT.md). No cloud infrastructure has been provisioned or publicly deployed.
 
----
+## Architecture and limits
 
-## 💻 Local Development Setup
+React -> same-origin /api/v1 -> Spring Security -> services -> JPA/MySQL. Flyway manages production schema; Redis caches dashboard and analytics results. Local asynchronous listeners run after transaction commit. Kafka receives optional event copies; the repository does not contain Kafka consumers or a durable outbox.
 
-### 1. Frontend Setup
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Access dev server at: `http://localhost:3000`
+The insights engine uses local rules; it does not call an external AI provider. The current UI uses USD and does not convert currencies. Support tickets, service status, external integrations, and several presentation metadata fields are demonstration features, not connected services.
 
-### 2. Backend Setup
-```bash
-mvn clean install
-mvn spring-boot:run
-```
+Idempotency replays completed writes and rejects changed payloads. Simultaneous first requests with the same key still need an atomic reservation design. Browser tokens are stored in sessionStorage; stronger session and immediate access-token revocation designs remain release work.
 
----
+## Documentation
 
-## 🚀 Build & Production Verification
-
-```bash
-# Frontend production build check
-cd frontend && npm run build
-
-# Backend unit & integration tests
-mvn clean test
-```
-
----
-
-## 📜 License
-
-This project is licensed under the Apache 2.0 License.
+- [Architecture, database, API inventory, and prioritized roadmap](docs/PROJECT_AUDIT.md)
+- [Completed work and verification evidence](docs/IMPLEMENTATION_REPORT.md)
+- [API and user guide](docs/API_AND_USER_GUIDE.md)
+- [Deployment and release checklist](docs/DEPLOYMENT.md)
+- [Free public hosting: Render and Aiven MySQL](docs/FREE_HOSTING.md)

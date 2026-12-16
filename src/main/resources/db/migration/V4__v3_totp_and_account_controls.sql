@@ -1,0 +1,4 @@
+ALTER TABLE users
+    ADD COLUMN totp_secret VARCHAR(32) NULL,
+    ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN totp_recovery_codes VARCHAR(2000) NULL;

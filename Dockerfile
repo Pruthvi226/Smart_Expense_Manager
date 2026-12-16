@@ -1,31 +1,26 @@
-# Multi-stage Dockerfile for Smart Expense Manager V2
+# Multi-stage build: Java 21 / Spring Boot 3
 
-# Stage 1: Build stage with Maven & JDK 17
-FROM maven:3.9.6-eclipse-temurin-17 AS builder
+FROM maven:3.9.9-eclipse-temurin-21 AS builder
 WORKDIR /app
-
-# Cache dependencies
 COPY pom.xml .
-RUN mvn dependency:go-offline -B
-
-# Copy source code and build executable jar
 COPY src ./src
-RUN mvn package -DskipTests -B
+RUN mvn -B -ntp package -Dmaven.test.skip=true
 
-# Stage 2: Runtime stage with lightweight JRE 17
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Create non-root system user for security
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+RUN apk add --no-cache curl \
+    && addgroup -S appgroup \
+    && adduser -S appuser -G appgroup
+
+COPY --from=builder --chown=appuser:appgroup /app/target/smart-expense-manager-*.jar /app/app.jar
+
 USER appuser
-
-# Copy application jar from builder stage
-COPY --from=builder /app/target/smart-expense-manager-2.0.0.jar app.jar
-
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://localhost:8080/actuator/health || exit 1
+HEALTHCHECK --interval=20s --timeout=5s --start-period=60s --retries=8 \
+  CMD curl -fsS http://localhost:8080/actuator/health/readiness | grep -q '"status":"UP"' || exit 1
 
-ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -Djava.security.egd=file:/dev/./urandom"
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]
