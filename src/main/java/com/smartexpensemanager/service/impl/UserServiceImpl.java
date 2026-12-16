@@ -154,7 +154,20 @@ public class UserServiceImpl implements UserService {
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new InvalidCredentialsException("Password confirmation is required");
         }
+        jdbcTemplate.update("DELETE FROM goal_contributions WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM recurring_executions WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM recurring_transactions WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM account_transfers WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM financial_goals WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM accounts WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM idempotency_keys WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM notifications WHERE user_id = ?", userId);
         jdbcTemplate.update("DELETE FROM audit_logs WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM budgets WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM expenses WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM incomes WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM categories WHERE user_id = ?", userId);
         userRepository.delete(user);
         userRepository.flush();
     }
