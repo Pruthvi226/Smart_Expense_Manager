@@ -4,6 +4,7 @@ export type AppTab =
   | 'dashboard'
   | 'transactions'
   | 'budgets'
+  | 'planning'
   | 'analytics'
   | 'ai'
   | 'reports'
@@ -16,6 +17,7 @@ const TAB_PATHS: Record<AppTab, string> = {
   dashboard: '/app',
   transactions: '/app/transactions',
   budgets: '/app/budgets',
+  planning: '/app/planning',
   analytics: '/app/analytics',
   ai: '/app/ai',
   reports: '/app/reports',

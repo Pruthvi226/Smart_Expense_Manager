@@ -11,6 +11,7 @@ import { AddTransactionModal } from './components/transactions/AddTransactionMod
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const TransactionsPage = lazy(() => import('./pages/TransactionsPage').then(m => ({ default: m.TransactionsPage })));
 const BudgetsPage = lazy(() => import('./pages/BudgetsPage').then(m => ({ default: m.BudgetsPage })));
+const PlanningPage = lazy(() => import('./pages/PlanningPage').then(m => ({ default: m.PlanningPage })));
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage').then(m => ({ default: m.AnalyticsPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
 const LandingPage = lazy(() => import('./pages/LandingPage').then(m => ({ default: m.LandingPage })));
@@ -113,6 +114,7 @@ const AppShell: React.FC = () => {
             />
           )}
           {currentTab === 'budgets' && <BudgetsPage />}
+          {currentTab === 'planning' && <PlanningPage />}
           {currentTab === 'analytics' && <AnalyticsPage />}
           {currentTab === 'ai' && <AiCopilotPage />}
           {currentTab === 'reports' && <ReportsPage />}
