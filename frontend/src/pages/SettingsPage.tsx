@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User, Shield, Download, LogOut, Check, RefreshCw, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { useExpenses } from '../context/ExpenseContext';
-import { request, isDemoMode } from '../services/api';
+import { request, isDemoMode, getToken } from '../services/api';
 import { Button, Card, CardHeader } from '../components/ui';
 import type { User as UserType } from '../types';
 
@@ -18,6 +18,17 @@ export const SettingsPage: React.FC = () => {
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const [saving, setSaving] = useState(false);
+  const [totpCode, setTotpCode] = useState('');
+  const [totpSetup, setTotpSetup] = useState<{ secret: string; provisioningUri: string } | null>(null);
+  const [totpEnabled, setTotpEnabled] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+
+  useEffect(() => {
+    if (isDemoMode()) return;
+    void request<{ totpEnabled: boolean }>('/users/security/totp')
+      .then(status => setTotpEnabled(status.totpEnabled))
+      .catch(() => setTotpEnabled(false));
+  }, []);
 
   const nav: { id: Section; label: string; icon: typeof User }[] = [
     { id: 'profile', label: 'Profile', icon: User },
@@ -78,6 +89,99 @@ export const SettingsPage: React.FC = () => {
     a.click();
     URL.revokeObjectURL(url);
     addNotification('Export ready', `${expenses.length} transactions exported as CSV.`, 'SUCCESS');
+  };
+
+  const setupTotp = async () => {
+    if (isDemoMode()) {
+      addNotification('Demo mode', 'TOTP setup is unavailable in offline demo mode.', 'WARNING');
+      return;
+    }
+    try {
+      const result = await request<{ secret: string; provisioningUri: string }>('/users/security/totp/setup', { method: 'POST' });
+      setTotpSetup(result);
+      addNotification('TOTP setup ready', 'Add the secret to an authenticator app, then verify the first code.', 'INFO');
+    } catch (caught) {
+      addNotification('TOTP setup failed', caught instanceof Error ? caught.message : 'Unable to start setup.', 'ALERT');
+    }
+  };
+
+  const verifyTotp = async () => {
+    if (!/^\d{6}$/.test(totpCode)) {
+      addNotification('Invalid code', 'Enter the six-digit authenticator code.', 'WARNING');
+      return;
+    }
+    try {
+      await request('/users/security/totp/enable', {
+        method: 'POST',
+        body: JSON.stringify({ code: totpCode }),
+      });
+      setTotpEnabled(true);
+      setTotpSetup(null);
+      setTotpCode('');
+      addNotification('Two-factor enabled', 'Your account now requires an authenticator code at login.', 'SUCCESS');
+    } catch (caught) {
+      addNotification('Verification failed', caught instanceof Error ? caught.message : 'The code was invalid.', 'ALERT');
+    }
+  };
+
+  const disableTotp = async () => {
+    if (!/^\d{6}$/.test(totpCode)) {
+      addNotification('Invalid code', 'Enter the six-digit authenticator code.', 'WARNING');
+      return;
+    }
+    try {
+      await request('/users/security/totp/disable', {
+        method: 'POST',
+        body: JSON.stringify({ code: totpCode }),
+      });
+      setTotpEnabled(false);
+      setTotpCode('');
+      addNotification('Two-factor disabled', 'Authenticator codes are no longer required.', 'SUCCESS');
+    } catch (caught) {
+      addNotification('Disable failed', caught instanceof Error ? caught.message : 'The code was invalid.', 'ALERT');
+    }
+  };
+
+  const downloadAccountArchive = async () => {
+    if (isDemoMode()) {
+      addNotification('Demo mode', 'Full account archive is only available for a live account.', 'WARNING');
+      return;
+    }
+    const token = getToken();
+    const response = await fetch('/api/v1/users/export', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      addNotification('Export failed', 'Could not create the account archive.', 'ALERT');
+      return;
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'smart-expense-account-export.json';
+    anchor.click();
+    URL.revokeObjectURL(url);
+    addNotification('Archive ready', 'Your complete live account export was downloaded.', 'SUCCESS');
+  };
+
+  const deleteAccount = async () => {
+    if (!deletePassword) {
+      addNotification('Password required', 'Enter your password to confirm account deletion.', 'WARNING');
+      return;
+    }
+    if (!window.confirm('Delete this account permanently? This removes all financial records and cannot be undone.')) return;
+    try {
+      await request('/users/account', {
+        method: 'DELETE',
+        body: JSON.stringify({ password: deletePassword }),
+      });
+      logout();
+      window.history.replaceState({}, '', '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    } catch (caught) {
+      addNotification('Deletion failed', caught instanceof Error ? caught.message : 'Password confirmation failed.', 'ALERT');
+    }
   };
 
   return (
@@ -151,9 +255,42 @@ export const SettingsPage: React.FC = () => {
                   Idempotency-Key on writes and token-bucket rate limiting on the API.
                 </li>
               </ul>
+              <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-white">Authenticator app (TOTP)</p>
+                    <p className="text-[11px] text-zinc-500">{totpEnabled ? 'Enabled: a six-digit code is required at login.' : 'Disabled.'}</p>
+                  </div>
+                  {!totpEnabled && <Button size="sm" onClick={() => void setupTotp()}>Set up</Button>}
+                </div>
+                {totpSetup && (
+                  <div className="space-y-3 border-t border-white/10 pt-3">
+                    <p className="text-xs text-zinc-300">Add this secret to your authenticator app:</p>
+                    <code className="block break-all rounded-lg bg-black/20 p-3 text-xs text-teal-300">{totpSetup.secret}</code>
+                    <p className="text-[11px] text-zinc-500">Provisioning URI: {totpSetup.provisioningUri}</p>
+                  </div>
+                )}
+                {(totpSetup || totpEnabled) && (
+                  <div className="flex items-end gap-2">
+                    <label className="block flex-1 text-xs text-zinc-400">
+                      Six-digit code
+                      <input
+                        className="field-input mt-1.5"
+                        inputMode="numeric"
+                        pattern="[0-9]{6}"
+                        value={totpCode}
+                        onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="123456"
+                      />
+                    </label>
+                    {totpSetup
+                      ? <Button size="sm" onClick={() => void verifyTotp()}>Verify & enable</Button>
+                      : <Button variant="danger" size="sm" onClick={() => void disableTotp()}>Disable</Button>}
+                  </div>
+                )}
+              </div>
               <p className="text-[11px] text-zinc-500 leading-relaxed">
-                Authenticator-app TOTP (2FA) is not implemented. Password changes use the forgot/reset-token
-                flow (`/auth/forgot-password`, `/auth/reset-password`), not an in-app password form.
+                Password changes use the forgot/reset-token flow (`/auth/forgot-password`, `/auth/reset-password`).
               </p>
               <Button variant="danger" size="sm" onClick={logout}>
                 <LogOut size={14} />
@@ -165,20 +302,39 @@ export const SettingsPage: React.FC = () => {
           {section === 'export' && (
             <Card className="space-y-4">
               <CardHeader
-                title="Export this session"
-                subtitle="Downloads the expenses and budgets currently loaded in the app."
+                title="Account data"
+                subtitle="Download a complete live archive or permanently delete this account."
               />
               <div className="flex flex-wrap gap-3">
+                <Button size="sm" onClick={() => void downloadAccountArchive()}>
+                  <Download size={14} />
+                  Complete account archive
+                </Button>
                 <Button variant="secondary" size="sm" onClick={exportCsv}>
-                  Download CSV
+                  Download loaded CSV
                 </Button>
                 <Button variant="secondary" size="sm" onClick={exportJson}>
-                  Download JSON
+                  Download session JSON
                 </Button>
               </div>
               <p className="text-[11px] text-zinc-500">
                 {expenses.length} expenses · {budgets.length} budgets in memory.
               </p>
+              <div className="border-t border-rose-500/20 pt-4 space-y-3">
+                <p className="text-sm font-semibold text-rose-300">Delete account</p>
+                <p className="text-xs text-zinc-500">Enter your password, then confirm the permanent deletion dialog.</p>
+                <input
+                  type="password"
+                  className="field-input"
+                  autoComplete="current-password"
+                  value={deletePassword}
+                  onChange={(event) => setDeletePassword(event.target.value)}
+                  placeholder="Current password"
+                />
+                <Button variant="danger" size="sm" onClick={() => void deleteAccount()}>
+                  Permanently delete account
+                </Button>
+              </div>
             </Card>
           )}
         </div>

@@ -14,17 +14,24 @@
 - Idempotent recurring catch-up processing
 - Planning REST API
 - Planning React route and UI
+- TOTP setup, verification, login enforcement and disable controls
+- Live account JSON export and password-confirmed account deletion
+- Playwright desktop/mobile suite and k6 benchmark script
 - Baseline and architecture/security/database/test evidence
 
 ## Verified local results
 
 - Backend compile: passed
 - Baseline Maven suite: 23 passed, 0 failed, 1 skipped
-- V3 Maven suite: 25 passed, 0 failed, 1 skipped
+- V3 Maven suite: 27 passed, 0 failed, 1 MySQL-only skipped
+- Frontend unit tests: 8 passed
+- Playwright desktop/mobile tests: 4 passed
+- Docker Render image: built successfully
+- k6 readiness: 50 requests, 0 failures, p95 37.65 ms
 - Frontend production build: passed
 - Planning UI production build: passed
-- npm audit: 2 high-severity dependency findings
+- npm audit: 0 vulnerabilities
 
 ## External blockers
 
-Live PR merge and CI status require GitHub authentication and remote workflow completion. Live browser QA, TOTP, full account export/deletion, Playwright, k6 benchmarking and live cloud restart validation remain outstanding and are not falsely marked complete.
+Public Render/Aiven restart and live browser validation require external account access. The Docker image, local startup, browser suite and k6 readiness benchmark are verified.

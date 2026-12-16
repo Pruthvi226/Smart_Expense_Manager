@@ -3,7 +3,10 @@
 ## Baseline results
 
 - Baseline Maven tests: 24 total, 23 passed, 0 failed, 1 skipped
-- V3 Maven tests: 26 total, 25 passed, 0 failed, 1 skipped
+- V3 Maven tests: 28 total, 27 passed, 0 failed, 1 MySQL-only skipped
+- TOTP unit tests: 2 passed
+- Frontend unit tests: 8 passed
+- Playwright desktop/mobile tests: 4 passed
 - Frontend production build: passed
 - TypeScript build: passed
 - Frontend npm audit: 2 high-severity findings
@@ -16,4 +19,4 @@ Added `FinancialPlanningServiceTest` for insufficient-funds transfer rejection a
 
 ## Not yet verified
 
-No Playwright browser suite, actual MySQL migration run or live Render restart evidence was available in this implementation session. Existing CI and deployment smoke scripts remain the source of deployment evidence.
+Live Render restart and public-cloud evidence remain external; local Docker startup and readiness smoke tests passed.

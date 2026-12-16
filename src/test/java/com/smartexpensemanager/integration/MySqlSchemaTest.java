@@ -22,7 +22,7 @@ class MySqlSchemaTest {
     @MockBean JavaMailSender mail;
 
     @Test void versionedSchemaMigratesAndMatchesEntityMappings() {
-        assertThat(flyway.info().applied()).hasSize(3);
+        assertThat(flyway.info().applied()).hasSize(4);
         assertThat(flyway.info().pending()).isEmpty();
     }
 }

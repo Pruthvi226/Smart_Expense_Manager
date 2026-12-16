@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping({"/api/v1/auth", "/api/auth"})
 @Tag(
     name = "Authentication Module",
-    description = "JWT registration, login, refresh, logout, and password recovery. Account lockout after 5 failed logins. TOTP 2FA is not implemented."
+    description = "JWT registration, login, refresh, logout, password recovery, and optional TOTP 2FA."
 )
 public class AuthController {
 

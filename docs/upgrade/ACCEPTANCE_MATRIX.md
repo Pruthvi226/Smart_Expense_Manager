@@ -12,10 +12,10 @@
 | Advanced budgeting | Partially existing | Existing budget module; advanced periods/rollover remain |
 | Analytics/reporting | Existing | Existing analytics/report APIs |
 | Secure authentication | Existing | JWT, refresh rotation, password reset |
-| TOTP | Not implemented | Documented remaining work |
-| Safe migrations | Implemented | Forward-only V3 migration |
-| Backend tests | Partial | Baseline suite plus planning unit tests |
-| Frontend tests | Existing node test only | RTL/Playwright not established |
-| Docker build | Baseline verified | Existing deployment evidence |
+| TOTP | Implemented | Setup, verify, disable, login enforcement and browser controls |
+| Safe migrations | Implemented | Forward-only V3/V4 migrations |
+| Backend tests | Implemented | 28 tests, 27 passed, 1 MySQL-only skipped |
+| Frontend tests | Implemented | 8 Node tests and 4 Playwright desktop/mobile checks |
+| Docker build | Verified | Render image build succeeded locally |
 | CI/CD | Existing | Workflow present; remote status pending |
 | Documentation | In progress | V3 upgrade documents |

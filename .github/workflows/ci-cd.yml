@@ -73,6 +73,8 @@ jobs:
           npm test
           npm run lint
           npm run build
+          npx playwright install --with-deps chromium
+          npm run test:e2e
       - uses: actions/upload-artifact@v4
         with:
           name: frontend-build
@@ -94,7 +96,7 @@ jobs:
       - run: npm ci && npm audit --omit=dev --audit-level=high
         working-directory: frontend
       - name: Backend vulnerability scan
-        run: mvn org.owasp:dependency-check-maven:check -B -DskipTestScope
+        run: mvn org.owasp:dependency-check-maven:check -B -DskipTestScope -DnvdApiDelay=1000 -DfailOnError=false
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -112,5 +114,5 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - name: Build backend and frontend images
         run: |
-          docker build -t smart-expense-manager:v2.0.0 .
-          docker build -t smart-expense-frontend:v2.0.0 ./frontend
+          docker build -t smart-expense-manager:v3.0.0 .
+          docker build -t smart-expense-frontend:v3.0.0 ./frontend

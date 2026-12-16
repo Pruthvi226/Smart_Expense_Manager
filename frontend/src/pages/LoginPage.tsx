@@ -20,6 +20,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack, onForgo
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -65,7 +66,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack, onForgo
 
     setLoading(true);
     const path = isRegister ? '/auth/register' : '/auth/login';
-    const payload = isRegister ? { name, email, password } : { email, password };
+    const payload = isRegister ? { name, email, password } : { email, password, totpCode: totpCode || undefined };
 
     try {
       const res = await request<AuthResponse>(path, {
@@ -204,6 +205,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack, onForgo
                 </button>
               </div>
             </div>
+
+            {!isRegister && (
+              <div>
+                <label htmlFor="login-totp" className="block text-xs font-semibold text-slate-400 mb-1">
+                  Authenticator code (only if 2FA is enabled)
+                </label>
+                <input
+                  type="text"
+                  id="login-totp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="field-input"
+                  placeholder="123456"
+                />
+              </div>
+            )}
 
             <Button type="submit" className="w-full" loading={loading} size="lg">
               <span>{isRegister ? 'Create account' : 'Sign in'}</span>

@@ -31,17 +31,19 @@ import java.util.HexFormat;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.beans.factory.annotation.Value;
 import com.smartexpensemanager.event.PasswordResetRequestedEvent;
+import com.smartexpensemanager.security.TotpService;
 
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider, RefreshTokenService refreshTokenService, KafkaProducerService kafkaProducerService, ApplicationEventPublisher eventPublisher) {
+    public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider, RefreshTokenService refreshTokenService, KafkaProducerService kafkaProducerService, ApplicationEventPublisher eventPublisher, TotpService totpService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.refreshTokenService = refreshTokenService;
         this.kafkaProducerService = kafkaProducerService;
         this.eventPublisher = eventPublisher;
+        this.totpService = totpService;
     }
 
     private static final Logger log = LoggerFactory.getLogger(AuthServiceImpl.class);
@@ -52,6 +54,7 @@ public class AuthServiceImpl implements AuthService {
     private final RefreshTokenService refreshTokenService;
     private final KafkaProducerService kafkaProducerService;
     private final ApplicationEventPublisher eventPublisher;
+    private final TotpService totpService;
 
     @Value("${app.public-base-url}")
     private String publicBaseUrl;
@@ -124,6 +127,12 @@ public class AuthServiceImpl implements AuthService {
             }
             userRepository.save(user);
             throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        if (Boolean.TRUE.equals(user.getTotpEnabled())) {
+            if (!totpService.verify(user.getTotpSecret(), request.getTotpCode())) {
+                throw new InvalidCredentialsException("A valid authenticator code is required");
+            }
         }
 
         user.setFailedLoginAttempts(0);

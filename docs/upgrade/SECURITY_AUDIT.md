@@ -14,6 +14,9 @@
 - Correlation and security headers
 - CORS and rate-limiting configuration
 - Audit and notification records
+- Authenticator-app TOTP setup and verification
+- Password-confirmed account deletion
+- Database-backed complete JSON account export
 
 ## V3 planning authorization
 
@@ -21,9 +24,7 @@ Accounts, goals and recurring records are queried only for `SecurityUtil.getCurr
 
 ## Remaining security work
 
-- Actual authenticator-based TOTP enrollment and verification
 - HttpOnly cookie evaluation for refresh credentials
-- Comprehensive account export/deletion endpoints
 - Independent penetration and dependency vulnerability reports
 - Production secret rotation and CSP verification
 

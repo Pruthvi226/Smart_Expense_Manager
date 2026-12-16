@@ -8,6 +8,8 @@
 - CSS bundle: 77.24 kB uncompressed
 - Backend compile: passed
 - Baseline tests: 24, 23 passed, 1 skipped
+- Render Docker image: built successfully
+- k6 readiness: 50 requests, 0 failed, p95 37.65 ms
 
 ## Not claimed
 

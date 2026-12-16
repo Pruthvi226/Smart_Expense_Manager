@@ -2,7 +2,8 @@
 FROM node:22-alpine AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --include=dev
+ENV npm_config_registry=https://registry.npmjs.org npm_config_fetch_retries=10 npm_config_fetch_retry_mintimeout=2000 npm_config_fetch_retry_maxtimeout=120000 npm_config_fetch_timeout=600000
+RUN npm ci --include=dev --prefer-offline --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
@@ -10,7 +11,7 @@ FROM maven:3.9.9-eclipse-temurin-21 AS backend
 WORKDIR /app
 COPY pom.xml .
 COPY src ./src
-RUN mvn -B -ntp package -Dmaven.test.skip=true
+RUN mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.wagon.http.retryHandler.requestSentEnabled=true package -Dmaven.test.skip=true
 
 FROM eclipse-temurin:21-jre-alpine
 RUN apk add --no-cache nginx supervisor curl gettext \

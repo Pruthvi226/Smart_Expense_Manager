@@ -235,6 +235,26 @@ function getMockFallback<T>(path: string): T {
     } as unknown as T;
   }
 
+  if (path.includes('/planning/accounts')) {
+    return [
+      { id: 1, name: 'Cash Wallet', type: 'CASH', current_balance: 1250, institution: 'Personal', is_active: true },
+      { id: 2, name: 'Primary Bank', type: 'BANK', current_balance: 15400, institution: 'Demo Bank', is_active: true },
+    ] as unknown as T;
+  }
+
+  if (path.includes('/planning/goals')) {
+    return [
+      { id: 1, name: 'Emergency Fund', goal_type: 'EMERGENCY', target_amount: 10000, saved_amount: 6200, status: 'ACTIVE' },
+      { id: 2, name: 'Summer Travel', goal_type: 'TRAVEL', target_amount: 3000, saved_amount: 900, status: 'ACTIVE' },
+    ] as unknown as T;
+  }
+
+  if (path.includes('/planning/recurring')) {
+    return [
+      { id: 1, name: 'Cloud Subscription', type: 'EXPENSE', amount: 29.99, category: 'Subscriptions', frequency: 'MONTHLY', next_run_date: '2026-12-20', active: true },
+    ] as unknown as T;
+  }
+
   return {} as T;
 }
 
