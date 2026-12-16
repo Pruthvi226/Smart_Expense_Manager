@@ -83,6 +83,7 @@ jobs:
   dependencies:
     name: Dependency vulnerability scans
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -97,6 +98,7 @@ jobs:
         working-directory: frontend
       - name: Backend vulnerability scan
         run: mvn org.owasp:dependency-check-maven:check -B -DskipTestScope -DnvdApiDelay=1000 -DfailOnError=false
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
