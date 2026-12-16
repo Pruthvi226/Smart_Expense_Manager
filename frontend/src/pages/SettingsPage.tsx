@@ -3,7 +3,7 @@ import { User, Shield, Download, LogOut, Check, RefreshCw, Lock } from 'lucide-r
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { useExpenses } from '../context/ExpenseContext';
-import { request, isDemoMode, getToken } from '../services/api';
+import { API_BASE, request, isDemoMode, getToken } from '../services/api';
 import { Button, Card, CardHeader } from '../components/ui';
 import type { User as UserType } from '../types';
 
@@ -148,7 +148,7 @@ export const SettingsPage: React.FC = () => {
       return;
     }
     const token = getToken();
-    const response = await fetch('/api/v1/users/export', {
+    const response = await fetch(`${API_BASE}/users/export`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!response.ok) {

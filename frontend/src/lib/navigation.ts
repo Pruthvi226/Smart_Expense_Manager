@@ -48,9 +48,23 @@ function getSnapshot() {
   return window.location.pathname;
 }
 
+function appBasePath(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  return base === '/' ? '' : base.replace(/\/+$/, '');
+}
+
+function stripAppBase(pathname: string): string {
+  const base = appBasePath();
+  if (!base) return pathname;
+  if (pathname === base) return '/';
+  if (pathname.startsWith(`${base}/`)) return pathname.slice(base.length);
+  return pathname;
+}
+
 export function useAppNavigation() {
   const pathname = useSyncExternalStore(subscribe, getSnapshot, () => '/');
-  const route = parsePath(pathname);
+  const normalizedPathname = stripAppBase(pathname);
+  const route = parsePath(normalizedPathname);
 
   const navigate = useCallback((to: AppRoute | string, replace = false) => {
     const path =
@@ -62,7 +76,9 @@ export function useAppNavigation() {
             ? TAB_PATHS[to as AppTab]
             : to;
 
-    const next = `${path}${window.location.search}`;
+    const base = appBasePath();
+    const basePath = base && path === '/' ? base : `${base}${path}`;
+    const next = `${basePath || '/'}${window.location.search}`;
     if (`${window.location.pathname}${window.location.search}` === next) return;
     if (replace) window.history.replaceState({}, '', next);
     else window.history.pushState({}, '', next);

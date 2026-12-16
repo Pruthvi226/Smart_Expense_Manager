@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 // Native loading avoids bundling the Tailwind native dependency into config code.
 export default defineConfig({
+  base: process.env.GITHUB_PAGES === 'true' ? '/Smart_Expense_Manager/' : '/',
   plugins: [react(), tailwindcss()],
   server: {
     host: '127.0.0.1',
