@@ -9,10 +9,16 @@ jobs:
     steps:
       - name: Trigger Render deploy hook
         env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
         run: |
-          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "RENDER_DEPLOY_HOOK_URL is not configured" >&2
+          if [ -z "$RENDER_API_KEY" ]; then
+            echo "RENDER_API_KEY is not configured" >&2
             exit 1
           fi
-          curl --fail --retry 3 --retry-delay 10 --request POST "$RENDER_DEPLOY_HOOK_URL"
+          curl --fail --retry 3 --retry-delay 10 \
+            --header "Authorization: Bearer $RENDER_API_KEY" \
+            --header "Accept: application/json" \
+            --header "Content-Type: application/json" \
+            --request POST \
+            --data '{"clearCache":"do_not_clear"}' \
+            https://api.render.com/v1/services/srv-db5olg7avr4c739hkch0/deploys
