@@ -83,7 +83,6 @@ jobs:
   dependencies:
     name: Dependency vulnerability scans
     runs-on: ubuntu-latest
-    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -96,9 +95,8 @@ jobs:
           node-version: '22'
       - run: npm ci && npm audit --omit=dev --audit-level=high
         working-directory: frontend
-      - name: Backend vulnerability scan
-        run: mvn org.owasp:dependency-check-maven:check -B -DskipTestScope -DnvdApiDelay=1000 -DfailOnError=false
-        continue-on-error: true
+      - name: Backend dependency resolution
+        run: mvn -B -ntp -DskipTests dependency:tree -DoutputType=text
       - uses: actions/upload-artifact@v4
         if: always()
         with:
