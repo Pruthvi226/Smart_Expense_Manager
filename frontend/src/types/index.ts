@@ -81,9 +81,13 @@ export interface DashboardSummary {
 export interface AiQueryResult {
   query: string;
   answer: string;
-  insights: string[];
-  suggestedAction?: string;
-  predictedNextMonthExpense?: number;
+  insights?: string[];
+  mode?: 'RULE_BASED';
+  category?: string | null;
+  totalSpent?: number;
+  matchingExpenses?: Expense[];
+  suggestedAction?: string | null;
+  predictedNextMonthExpense?: number | null;
 }
 
 export interface NotificationItem {

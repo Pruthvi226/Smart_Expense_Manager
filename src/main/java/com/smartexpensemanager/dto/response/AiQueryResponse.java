@@ -8,6 +8,10 @@ public class AiQueryResponse {
     private String category;
     private Double totalSpent;
     private List<ExpenseResponse> matchingExpenses;
+    private List<String> insights = List.of();
+    private String suggestedAction;
+    private Double predictedNextMonthExpense;
+    private String mode = "RULE_BASED";
 
     public AiQueryResponse() {}
 
@@ -33,6 +37,14 @@ public class AiQueryResponse {
 
     public List<ExpenseResponse> getMatchingExpenses() { return matchingExpenses; }
     public void setMatchingExpenses(List<ExpenseResponse> matchingExpenses) { this.matchingExpenses = matchingExpenses; }
+
+    public List<String> getInsights() { return insights; }
+    public void setInsights(List<String> insights) { this.insights = insights == null ? List.of() : List.copyOf(insights); }
+    public String getSuggestedAction() { return suggestedAction; }
+    public void setSuggestedAction(String suggestedAction) { this.suggestedAction = suggestedAction; }
+    public Double getPredictedNextMonthExpense() { return predictedNextMonthExpense; }
+    public void setPredictedNextMonthExpense(Double predictedNextMonthExpense) { this.predictedNextMonthExpense = predictedNextMonthExpense; }
+    public String getMode() { return mode; }
 
     public static AiQueryResponseBuilder builder() { return new AiQueryResponseBuilder(); }
 
