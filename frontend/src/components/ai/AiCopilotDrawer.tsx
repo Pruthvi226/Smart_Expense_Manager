@@ -12,12 +12,8 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
   const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; insights?: string[]; suggestedAction?: string }>>([
     {
       role: 'assistant',
-      text: 'Hello Pruthvi! 👋 I am your SmartExpense AI Copilot. I analyze your cashflow in real-time. How can I optimize your financial health today?',
-      insights: [
-        'Your dining out expenses increased by 14% this week.',
-        'Projected end-of-month savings balance: $7,579.50'
-      ],
-      suggestedAction: 'Review Food & Dining budget limits'
+      text: 'Ask about your recorded expenses, income or budgets. Answers use local calculations, not a general-purpose AI model.',
+      insights: []
     }
   ]);
   const [input, setInput] = useState('');
@@ -28,8 +24,8 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
   const quickQuestions = [
     'How much did I spend on food this month?',
     'Predict next month\'s total expenses',
-    'Where can I optimize my subscriptions?',
-    'Summarize my spending velocity'
+    'Which budgets are over their limits?',
+    'Summarize my monthly expenses'
   ];
 
   const handleSend = async (queryText?: string) => {
@@ -51,8 +47,8 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
         {
           role: 'assistant',
           text: res.answer || 'No spending insight was returned. Please try another question.',
-          insights: res.insights,
-          suggestedAction: res.suggestedAction,
+          insights: res.insights ?? [],
+          suggestedAction: res.suggestedAction ?? undefined,
         }
       ]);
     } catch (e) {
@@ -78,10 +74,10 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
               </div>
               <div>
                 <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  AI Financial Advisor
+                  Spending Insights
                   <span className="text-[10px] bg-cyan-500/20 text-cyan-300 font-semibold px-2 py-0.5 rounded-full">Active</span>
                 </h3>
-                <p className="text-[11px] text-zinc-400">Real-time Insights & Natural Language Analytics</p>
+                <p className="text-[11px] text-zinc-400">Recorded data and local calculations</p>
               </div>
             </div>
             <button onClick={onClose} className="p-1 text-zinc-400 hover:text-white rounded-lg">
@@ -154,7 +150,7 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
             {loading && (
               <div className="flex gap-3 items-center text-xs text-cyan-400 animate-pulse">
                 <Bot size={16} />
-                <span>AI Copilot is analyzing transaction stream...</span>
+                <span>Calculating your spending insights...</span>
               </div>
             )}
           </div>
@@ -172,7 +168,7 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask AI anything about your money..."
+                placeholder="Ask about recorded spending..."
                 className="flex-1 bg-transparent text-xs text-white placeholder-zinc-500 focus:outline-none"
               />
               <button

@@ -1,43 +1,45 @@
 package com.smartexpensemanager.service.impl;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import com.smartexpensemanager.dto.response.*;
 import com.smartexpensemanager.entity.Expense;
 import com.smartexpensemanager.entity.User;
 import com.smartexpensemanager.exception.ResourceNotFoundException;
 import com.smartexpensemanager.repository.ExpenseRepository;
+import com.smartexpensemanager.repository.IncomeRepository;
+import com.smartexpensemanager.repository.BudgetRepository;
+import com.smartexpensemanager.repository.CategoryRepository;
+import com.smartexpensemanager.entity.Category;
 import com.smartexpensemanager.repository.UserRepository;
 import com.smartexpensemanager.service.AiService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.Month;
+import java.time.YearMonth;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
 public class AiServiceImpl implements AiService {
 
-    public AiServiceImpl(UserRepository userRepository, ExpenseRepository expenseRepository) {
+    public AiServiceImpl(UserRepository userRepository, ExpenseRepository expenseRepository,
+                         IncomeRepository incomeRepository, BudgetRepository budgetRepository,
+                         CategoryRepository categoryRepository) {
         this.userRepository = userRepository;
         this.expenseRepository = expenseRepository;
+        this.incomeRepository = incomeRepository;
+        this.budgetRepository = budgetRepository;
+        this.categoryRepository = categoryRepository;
     }
-
-    private static final Logger log = LoggerFactory.getLogger(AiServiceImpl.class);
 
     private final UserRepository userRepository;
     private final ExpenseRepository expenseRepository;
 
-    @Value("${app.openai.api-key:}")
-    private String openAiApiKey;
+    private final IncomeRepository incomeRepository;
+    private final BudgetRepository budgetRepository;
+    private final CategoryRepository categoryRepository;
 
     private static final Map<String, String> MERCHANT_CATEGORY_MAP = Map.ofEntries(
             Map.entry("swiggy", "Food"),
@@ -73,8 +75,9 @@ public class AiServiceImpl implements AiService {
             return new AiCategorizationResponse(merchantOrTitle, "General", 0.5);
         }
 
-        String cleaned = merchantOrTitle.trim().toLowerCase();
-        for (Map.Entry<String, String> entry : MERCHANT_CATEGORY_MAP.entrySet()) {
+        String cleaned = merchantOrTitle.trim().toLowerCase(Locale.ROOT);
+        for (Map.Entry<String, String> entry : MERCHANT_CATEGORY_MAP.entrySet().stream()
+                .sorted(Comparator.comparingInt((Map.Entry<String, String> e) -> e.getKey().length()).reversed().thenComparing(Map.Entry::getKey)).toList()) {
             if (cleaned.contains(entry.getKey())) {
                 return new AiCategorizationResponse(merchantOrTitle, entry.getValue(), 0.95);
             }
@@ -88,64 +91,170 @@ public class AiServiceImpl implements AiService {
     public AiQueryResponse processNaturalLanguageQuery(Long userId, String queryText) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+        LocalDate today = LocalDate.now();
+        CopilotQuery.Parsed parsed = CopilotQuery.parse(queryText, today);
+        YearMonth month = parsed.month();
 
-        if (queryText == null || queryText.isBlank()) {
-            return new AiQueryResponse(queryText, "Please enter a question.", null, 0.0, Collections.emptyList());
+        if (parsed.unsupportedPeriod() || (month.isAfter(YearMonth.from(today)) && parsed.intent() != CopilotQuery.Intent.FORECAST)) {
+            return answer(queryText, "Please choose one recorded calendar month, such as this month, last month or November 2026.",
+                    null, BigDecimal.ZERO, List.of(), List.of(), null);
+        }
+        if (parsed.intent() == CopilotQuery.Intent.HELP || parsed.intent() == CopilotQuery.Intent.UNSUPPORTED) {
+            return answer(queryText, "I can analyze your recorded expenses, income, net savings, category totals, budgets, month-to-month changes and estimate total next-month spending. Ask one of those questions; general-purpose chat is not available.",
+                    null, BigDecimal.ZERO, List.of(), List.of("Local financial analytics; no external AI model."), null);
+        }
+        if (parsed.intent() == CopilotQuery.Intent.FORECAST) {
+            return forecast(user, queryText, today);
         }
 
-        String lower = queryText.toLowerCase();
-        LocalDate now = LocalDate.now();
-        LocalDate startOfMonth = now.withDayOfMonth(1);
-        LocalDate endOfMonth = now.withDayOfMonth(now.lengthOfMonth());
+        List<Expense> expenses = expensesFor(user, month, today);
+        Set<String> knownCategories = new TreeSet<>();
+        expenses.stream().map(Expense::getCategory).filter(Objects::nonNull).forEach(knownCategories::add);
+        List<String> observedMatches = CopilotQuery.categories(parsed.text(), knownCategories);
+        categoryRepository.findByIsDefaultTrueOrUserId(userId).stream()
+                .filter(c -> "EXPENSE".equalsIgnoreCase(c.getType()))
+                .map(Category::getName).filter(Objects::nonNull).forEach(knownCategories::add);
+        List<String> categories = observedMatches.isEmpty() ? CopilotQuery.categories(parsed.text(), knownCategories) : observedMatches;
+        boolean scoped = !categories.isEmpty();
+        if (!scoped && CopilotQuery.asksForCategory(parsed.text()) && parsed.intent() == CopilotQuery.Intent.SUMMARY) {
+            return answer(queryText, "I could not identify that expense category. Use an exact category name from your workspace.",
+                    null, BigDecimal.ZERO, List.of(), knownCategories.stream().limit(10).toList(), null);
+        }
+        List<Expense> selected = scoped ? expenses.stream().filter(e -> categories.stream()
+                .anyMatch(c -> CopilotQuery.normalize(c).equals(CopilotQuery.normalize(e.getCategory())))).toList() : expenses;
+        BigDecimal total = sum(selected);
+        String label = scoped ? String.join(", ", categories) : "All expenses";
+        String period = month.toString();
+        List<String> facts = new ArrayList<>(List.of("Period: " + period + " (" + selected.size() + " recorded transactions)",
+                "Amounts are in the workspace's recorded currency units."));
+        if (month.equals(YearMonth.from(today))) facts.add("Current month is partial; records through " + today + ".");
 
-        // Scenario 1: "largest expense" or "biggest expense"
-        if (lower.contains("largest") || lower.contains("biggest") || lower.contains("highest")) {
-            List<Expense> expenses = expenseRepository.findByUserAndExpenseDateBetween(user, startOfMonth, endOfMonth);
-            Optional<Expense> maxOpt = expenses.stream().max(Comparator.comparing(Expense::getAmount));
-            if (maxOpt.isPresent()) {
-                Expense max = maxOpt.get();
-                String ans = String.format("Your largest expense this month is '%s' of ₹%.2f in category '%s' on %s.",
-                        max.getTitle(), max.getAmount(), max.getCategory(), max.getExpenseDate());
-                return new AiQueryResponse(queryText, ans, max.getCategory(), max.getAmount().doubleValue(), List.of(mapToResponse(max)));
-            } else {
-                return new AiQueryResponse(queryText, "You have no expenses recorded for this month.", null, 0.0, Collections.emptyList());
+        switch (parsed.intent()) {
+            case LARGEST_CATEGORY -> {
+                var totals = categoryTotals(selected);
+                if (totals.isEmpty()) return answer(queryText, "No matching expenses in " + period + ".", label, total, selected, facts, null);
+                var largest = totals.entrySet().iterator().next();
+                totals.entrySet().stream().limit(5).forEach(e -> facts.add(e.getKey() + ": " + money(e.getValue())));
+                return answer(queryText, "Your highest-spending category in " + period + " is " + largest.getKey() + " (" + money(largest.getValue()) + ").",
+                        largest.getKey(), largest.getValue(), selected.stream().filter(e -> Objects.equals(e.getCategory(), largest.getKey())).toList(), facts, null);
+            }
+            case LARGEST_EXPENSE -> {
+                var max = selected.stream().max(Comparator.comparing(Expense::getAmount));
+                if (max.isEmpty()) return answer(queryText, "No matching expenses in " + period + ".", label, total, List.of(), facts, null);
+                Expense expense = max.get();
+                return answer(queryText, "Your largest individual expense in " + period + " was " + expense.getTitle() + " (" + money(expense.getAmount()) + ") on " + expense.getExpenseDate() + ".",
+                        expense.getCategory(), expense.getAmount(), List.of(expense), facts, null);
+            }
+            case INCOME, CASHFLOW -> {
+                BigDecimal income = orZero(incomeRepository.sumTotalByUserAndIncomeDateBetween(user, month.atDay(1), periodEnd(month, today)));
+                BigDecimal allExpenses = sum(expenses);
+                BigDecimal net = income.subtract(allExpenses);
+                facts.add("Recorded income: " + money(income));
+                facts.add("Recorded expenses: " + money(allExpenses));
+                facts.add("Net cash flow: " + money(net));
+                return answer(queryText, parsed.intent() == CopilotQuery.Intent.INCOME
+                                ? "Your recorded income for " + period + " is " + money(income) + "."
+                                : "Your recorded net cash flow for " + period + " is " + money(net) + " (income minus expenses; not a bank-account balance).",
+                        "All", allExpenses, List.of(), facts, null);
+            }
+            case COMPARE -> {
+                YearMonth previous = month.minusMonths(1);
+                // Equal elapsed days for the active month; historical months use complete months.
+                LocalDate priorEnd = month.equals(YearMonth.from(today))
+                        ? previous.atDay(Math.min(today.getDayOfMonth(), previous.lengthOfMonth())) : previous.atEndOfMonth();
+                List<Expense> prior = expenseRepository.findByUserAndExpenseDateBetween(user, previous.atDay(1), priorEnd);
+                if (scoped) prior = prior.stream().filter(e -> categories.stream()
+                        .anyMatch(c -> CopilotQuery.normalize(c).equals(CopilotQuery.normalize(e.getCategory())))).toList();
+                BigDecimal priorTotal = sum(prior);
+                BigDecimal change = total.subtract(priorTotal);
+                facts.add("Previous period (" + previous.atDay(1) + " to " + priorEnd + "): " + money(priorTotal));
+                facts.add("Absolute change: " + money(change));
+                if (priorTotal.signum() > 0) facts.add("Percent change: " + money(change.multiply(BigDecimal.valueOf(100)).divide(priorTotal, 2, RoundingMode.HALF_UP)) + "%");
+                else facts.add("Percent change is unavailable because the previous recorded total is zero.");
+                return answer(queryText, label + " in " + period + ": " + money(total) + ", versus " + money(priorTotal) + " in the comparable prior period.",
+                        label, total, selected, facts, null);
+            }
+            case BUDGET -> {
+                var totals = categoryTotals(expenses);
+                var budgets = budgetRepository.findByUserAndMonthAndYear(user, month.getMonthValue(), month.getYear());
+                if (scoped) budgets = budgets.stream().filter(b -> categories.stream().anyMatch(c -> CopilotQuery.normalize(c).equals(CopilotQuery.normalize(b.getCategory())))).toList();
+                if (budgets.isEmpty()) return answer(queryText, "No matching category budgets have been set for " + period + ". Create a budget before assessing spending against its limit.", label, total, selected, facts, "Open Budgets to create a monthly category limit.");
+                long exceeded = 0;
+                for (var budget : budgets) {
+                    BigDecimal spent = totals.entrySet().stream().filter(e -> CopilotQuery.normalize(e.getKey()).equals(CopilotQuery.normalize(budget.getCategory())))
+                            .map(Map.Entry::getValue).reduce(BigDecimal.ZERO, BigDecimal::add);
+                    BigDecimal remaining = budget.getLimitAmount().subtract(spent);
+                    if (remaining.signum() < 0) exceeded++;
+                    facts.add(budget.getCategory() + ": " + money(spent) + " of " + money(budget.getLimitAmount()) + "; " + (remaining.signum() < 0 ? money(remaining.abs()) + " over limit" : money(remaining) + " remaining"));
+                }
+                return answer(queryText, exceeded + " of " + budgets.size() + " matching budgets exceeded their recorded limits in " + period + ".",
+                        label, total, selected, facts.stream().limit(20).toList(), exceeded > 0 ? "Review categories that exceeded their recorded budgets." : null);
+            }
+            case SUMMARY -> {
+                categoryTotals(selected).entrySet().stream().limit(5).forEach(e -> facts.add(e.getKey() + ": " + money(e.getValue())));
+                return answer(queryText, label + " in " + period + " total " + money(total) + " across " + selected.size() + " recorded transactions.",
+                        label, total, selected, facts, null);
+            }
+            default -> {
+                return answer(queryText, "Please ask about a supported recorded spending measure.", label, total, selected, facts, null);
             }
         }
+    }
 
-        // Scenario 2: Category specific queries ("How much did I spend on food this month?")
-        String categoryFound = null;
-        for (String cat : List.of("Food", "Transport", "Entertainment", "Shopping", "Utilities", "Healthcare", "Housing")) {
-            if (lower.contains(cat.toLowerCase())) {
-                categoryFound = cat;
-                break;
-            }
+    private AiQueryResponse forecast(User user, String query, LocalDate today) {
+        YearMonth current = YearMonth.from(today);
+        List<BigDecimal> history = new ArrayList<>();
+        List<String> facts = new ArrayList<>();
+        for (int lag = 3; lag >= 1; lag--) {
+            YearMonth m = current.minusMonths(lag);
+            BigDecimal monthly = expenseRepository.sumTotalByUserAndExpenseDateBetween(user, m.atDay(1), m.atEndOfMonth());
+            if (monthly == null) return answer(query, "Not enough recorded history for a next-month estimate. I need transactions in each of the last three completed calendar months.", null, BigDecimal.ZERO, List.of(),
+                    List.of("No model was run; missing months are not treated as zero spending."), null);
+            history.add(monthly);
+            facts.add(m + ": " + money(monthly));
         }
+        BigDecimal mean = history.stream().reduce(BigDecimal.ZERO, BigDecimal::add).divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP);
+        facts.add("Method: arithmetic mean of the previous three completed months; no seasonal model or uncertainty guarantee.");
+        AiQueryResponse response = answer(query, "Estimated total spending for " + current.plusMonths(1) + ": " + money(mean) + " in recorded currency units, if past spending is representative.", "All", BigDecimal.ZERO, List.of(), facts, null);
+        response.setPredictedNextMonthExpense(mean.doubleValue());
+        return response;
+    }
 
-        // Check month name (e.g., "july", "august")
-        Month targetMonth = now.getMonth();
-        for (Month m : Month.values()) {
-            if (lower.contains(m.name().toLowerCase())) {
-                targetMonth = m;
-                break;
-            }
-        }
+    private List<Expense> expensesFor(User user, YearMonth month, LocalDate today) {
+        return expenseRepository.findByUserAndExpenseDateBetween(user, month.atDay(1), periodEnd(month, today));
+    }
 
-        LocalDate qStart = LocalDate.of(now.getYear(), targetMonth, 1);
-        LocalDate qEnd = qStart.withDayOfMonth(qStart.lengthOfMonth());
+    private static LocalDate periodEnd(YearMonth month, LocalDate today) {
+        return month.equals(YearMonth.from(today)) ? today : month.atEndOfMonth();
+    }
 
-        if (categoryFound != null) {
-            List<Expense> catExpenses = expenseRepository.findByUserAndCategoryAndExpenseDateBetween(user, categoryFound, qStart, qEnd);
-            BigDecimal total = catExpenses.stream().map(Expense::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            String ans = String.format("You spent ₹%.2f on %s in %s.", total, categoryFound, targetMonth.name());
-            List<ExpenseResponse> matches = catExpenses.stream().map(this::mapToResponse).collect(Collectors.toList());
-            return new AiQueryResponse(queryText, ans, categoryFound, total.doubleValue(), matches);
-        }
+    private static BigDecimal orZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
 
-        // Scenario 3: General monthly query
-        List<Expense> monthExpenses = expenseRepository.findByUserAndExpenseDateBetween(user, qStart, qEnd);
-        BigDecimal total = monthExpenses.stream().map(Expense::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        String ans = String.format("Your total expenses for %s are ₹%.2f across %d transactions.", targetMonth.name(), total, monthExpenses.size());
-        return new AiQueryResponse(queryText, ans, "All", total.doubleValue(), monthExpenses.stream().map(this::mapToResponse).limit(10).collect(Collectors.toList()));
+    private static BigDecimal sum(List<Expense> expenses) {
+        return expenses.stream().map(Expense::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static String money(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private static Map<String, BigDecimal> categoryTotals(List<Expense> expenses) {
+        Map<String, BigDecimal> sums = new HashMap<>();
+        expenses.forEach(e -> sums.merge(e.getCategory(), e.getAmount(), BigDecimal::add));
+        Map<String, BigDecimal> sorted = new LinkedHashMap<>();
+        sums.entrySet().stream().sorted(Map.Entry.<String, BigDecimal>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey(Comparator.nullsLast(Comparator.naturalOrder()))))
+                .forEach(e -> sorted.put(e.getKey(), e.getValue()));
+        return sorted;
+    }
+
+    private AiQueryResponse answer(String query, String message, String category, BigDecimal total, List<Expense> expenses, List<String> insights, String action) {
+        AiQueryResponse response = new AiQueryResponse(query, message, category, total.doubleValue(),
+                expenses.stream().sorted(Comparator.comparing(Expense::getExpenseDate).reversed()).limit(10).map(this::mapToResponse).toList());
+        response.setInsights(insights);
+        response.setSuggestedAction(action);
+        return response;
     }
 
     @Override

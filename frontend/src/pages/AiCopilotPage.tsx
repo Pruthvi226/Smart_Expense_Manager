@@ -32,11 +32,11 @@ const SUGGESTED_QUESTIONS = [
   'How much did I spend on Food this month?',
   'How much did I spend this month?',
   'What is my biggest expense category?',
-  'Where can I reduce my spending?',
+  'Which budgets are over their limits?',
   'What was my largest expense?',
-  'How much did I spend on Shopping?',
-  'Show spending on Transport',
-  'Summarize my expenses',
+  'How much was my net cash flow this month?',
+  'Compare expenses to last month',
+  'Predict next month expenses',
 ];
 
 const AI_INSIGHT_CARDS = [
@@ -192,7 +192,7 @@ export const AiCopilotPage: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const abortRef = useRef<boolean>(false);
+  const generationRef = useRef(0);
 
   const activeConv = conversations.find((c) => c.id === activeConvId)!;
 
@@ -295,7 +295,7 @@ export const AiCopilotPage: React.FC = () => {
       if (inputRef.current) {
         inputRef.current.style.height = 'auto';
       }
-      abortRef.current = false;
+      const generation = ++generationRef.current;
 
       const userMsg: ChatMessage = {
         id: generateId(),
@@ -324,34 +324,8 @@ export const AiCopilotPage: React.FC = () => {
       setIsGenerating(true);
 
       const result = await getAiResponse(q);
-      const fullText = result.answer;
-      const chars = fullText.split('');
-      let current = '';
-
-      // Typing animation — stream characters
-      for (let i = 0; i < chars.length; i++) {
-        if (abortRef.current) break;
-        current += chars[i];
-        const snapshot = current;
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === activeConvId
-              ? {
-                  ...c,
-                  messages: c.messages.map((m) =>
-                    m.id === streamingId ? { ...m, text: snapshot } : m
-                  ),
-                }
-              : c
-          )
-        );
-        // Faster streaming — skip delay for non-punctuation
-        if (['.', '!', '?', '\n'].includes(chars[i])) {
-          await new Promise((r) => setTimeout(r, 18));
-        } else if (i % 3 === 0) {
-          await new Promise((r) => setTimeout(r, 4));
-        }
-      }
+      if (generation !== generationRef.current) return;
+      const fullText = result.answer || 'No insight was returned. Please try another question.';
 
       // Finalize message
       setConversations((prev) =>
@@ -365,8 +339,8 @@ export const AiCopilotPage: React.FC = () => {
                         ...m,
                         text: fullText,
                         isStreaming: false,
-                        insights: result.insights,
-                        suggestedAction: result.suggestedAction,
+                        insights: result.insights ?? [],
+                        suggestedAction: result.suggestedAction ?? undefined,
                       }
                     : m
                 ),
@@ -380,7 +354,7 @@ export const AiCopilotPage: React.FC = () => {
   );
 
   const stopGeneration = () => {
-    abortRef.current = true;
+    generationRef.current += 1;
     setIsGenerating(false);
     setConversations((prev) =>
       prev.map((c) =>
@@ -388,7 +362,7 @@ export const AiCopilotPage: React.FC = () => {
           ? {
               ...c,
               messages: c.messages.map((m) =>
-                m.isStreaming ? { ...m, isStreaming: false } : m
+                m.isStreaming ? { ...m, text: 'Response cancelled.', isStreaming: false } : m
               ),
             }
           : c
@@ -409,7 +383,7 @@ export const AiCopilotPage: React.FC = () => {
       setConversations((prev) =>
         prev.map((c) =>
           c.id === activeConvId
-            ? { ...c, messages: c.messages.slice(0, -1) }
+            ? { ...c, messages: c.messages.slice(0, c.messages.findIndex((m) => m.id === lastUser.id)) }
             : c
         )
       );
@@ -427,7 +401,7 @@ export const AiCopilotPage: React.FC = () => {
         {
           id: generateId(),
           role: 'assistant',
-          text: "Hello! I'm your AI Copilot. How can I help you with your finances today?",
+          text: "Ask about your recorded spending, income, budgets, net cash flow or monthly comparisons. Answers use local calculation rules.",
           timestamp: new Date(),
         },
       ],
@@ -546,7 +520,7 @@ export const AiCopilotPage: React.FC = () => {
             </div>
             <div>
               <h1 className="text-sm font-bold text-white">{activeConv?.title || 'AI Copilot'}</h1>
-              <p className="text-[10px] text-zinc-400">Real-time financial intelligence · {activeConv?.messages.length || 0} messages</p>
+              <p className="text-[10px] text-zinc-400">Recorded financial analytics · {activeConv?.messages.length || 0} messages</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

@@ -1,7 +1,7 @@
 import type { AuthResponse, Expense, Budget, User } from '../types';
 
 export const API_BASE =
-  (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
+  (import.meta.env?.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
 const TOKEN_KEY = 'sem_token';
 const REFRESH_TOKEN_KEY = 'sem_refresh_token';
 
