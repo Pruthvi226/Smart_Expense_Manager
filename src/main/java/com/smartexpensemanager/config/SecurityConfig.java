@@ -73,9 +73,20 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
+    @Value("${app.distributed.role:legacy}")
+    private String distributedRole="legacy";
+    @Value("${app.distributed.gateway-token:}")
+    private String gatewayToken="";
+    @Value("${app.distributed.deletion-token:}")
+    private String deletionToken="";
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.smartexpensemanager.microservices.DistributedLedgerService distributedLedger;
+
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter() {
-        return new JwtAuthenticationFilter(jwtTokenProvider, userDetailsService);
+        var filter=new JwtAuthenticationFilter(jwtTokenProvider, userDetailsService);
+        filter.configureDistributed(distributedRole,gatewayToken,deletionToken,distributedLedger);
+        return filter;
     }
 
     @Bean
@@ -98,6 +109,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/internal/v1/ledger/deletion").permitAll()
                 .requestMatchers("/actuator/**").authenticated()
                 .requestMatchers("/api/v1/admin/**", "/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())

@@ -10,7 +10,7 @@ Use this directory as the project root. Requirements: Java 21 or newer, Maven, N
 
 ```powershell
 mvn verify
-java -jar target/smart-expense-manager-2.0.0.jar --spring.profiles.active=dev --server.address=127.0.0.1
+java -jar target/smart-expense-manager-3.0.0.jar --spring.profiles.active=dev --server.address=127.0.0.1
 ```
 
 In a separate terminal:
@@ -52,6 +52,14 @@ docker compose up --build -d
 Ports bind to localhost by default. Public deployment requires an HTTPS reverse proxy, SMTP, backups, and completed release checks. The existing local Docker application has been updated; see [local deployment evidence](docs/LOCAL_DEPLOYMENT.md). No cloud infrastructure has been provisioned or publicly deployed.
 
 ## Architecture and limits
+
+### Distributed staging
+
+The optional [distributed platform](docs/DISTRIBUTED_PLATFORM.md) deploys a FastAPI gateway, Spring Boot identity and ledger services, FastAPI analytics, and durable notifications. Identity and ledger have separate MySQL databases; notifications use a persistent SQLite inbox. Financial writes, idempotency responses, and outbox events commit together in the ledger. The existing React application uses the gateway at the same API paths.
+
+Use `compose.distributed.yml` with freshly generated credentials and a separate Compose project. The distributed CI workflow verifies service boundaries, concurrent transfers, replay, notification outages, eventual account erasure, and a synthetic legacy migration. See the [distributed verification report](docs/DISTRIBUTED_RELEASE_REPORT.md) for measured results and deployment status.
+
+### Original deployment
 
 React -> same-origin /api/v1 -> Spring Security -> services -> JPA/MySQL. Flyway manages production schema; Redis caches dashboard and analytics results. Local asynchronous listeners run after transaction commit. Kafka receives optional event copies; the repository does not contain Kafka consumers or a durable outbox.
 

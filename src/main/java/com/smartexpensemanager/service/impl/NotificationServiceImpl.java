@@ -20,6 +20,9 @@ public class NotificationServiceImpl implements NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationServiceImpl.class);
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.smartexpensemanager.microservices.MicroserviceClient remote;
+
     private final JavaMailSender mailSender;
     private final NotificationRepository notificationRepository;
 
@@ -53,6 +56,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional(readOnly = true)
     public PagedResponse<Notification> getUserNotifications(Long userId, Pageable pageable) {
+        if (remote != null) return remote.inbox(userId, pageable.getPageNumber(), pageable.getPageSize());
         Page<Notification> page = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
         return PagedResponse.<Notification>builder()
                 .content(page.getContent())
@@ -67,6 +71,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void markAsRead(Long notificationId, Long userId) {
+        if (remote != null) { remote.mark(userId, notificationId); return; }
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Notification", "id", notificationId));
         if (!notification.getUserId().equals(userId)) {

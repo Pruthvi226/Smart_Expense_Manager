@@ -38,6 +38,9 @@ public class AnalyticsServiceImpl implements AnalyticsService {
     private final IncomeRepository incomeRepository;
     private final MeterRegistry meterRegistry;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.smartexpensemanager.microservices.MicroserviceClient remote;
+
     @Override
     @Transactional(readOnly = true)
     @Cacheable(value = "analytics", key = "#userId + '-' + #months", unless = "#result == null")
@@ -46,6 +49,8 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         if (months == null || months <= 0) {
             months = 6;
         }
+
+        if (months > 24 && remote != null) throw new IllegalArgumentException("months must be at most 24");
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
@@ -62,6 +67,40 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         for (Expense e : expenses) {
             dailySpendingMap.merge(e.getExpenseDate(), e.getAmount(), BigDecimal::add);
             heatmap.merge(e.getExpenseDate().toString(), 1, Integer::sum);
+        }
+
+        // Category Growth vs Previous Period
+        LocalDate prevStartDate = startDate.minusMonths(months);
+        LocalDate prevEndDate = startDate.minusDays(1);
+
+        List<Object[]> currentCatSummary = expenseRepository.findCategoryExpensesSummary(user, startDate, endDate);
+        List<Object[]> prevCatSummary = expenseRepository.findCategoryExpensesSummary(user, prevStartDate, prevEndDate);
+
+        Map<String, BigDecimal> currentCatMap = new HashMap<>();
+        for (Object[] row : currentCatSummary) currentCatMap.put((String) row[0], (BigDecimal) row[1]);
+
+        Map<String, BigDecimal> prevCatMap = new HashMap<>();
+        for (Object[] row : prevCatSummary) prevCatMap.put((String) row[0], (BigDecimal) row[1]);
+
+        // YoY Comparison
+        LocalDate currYearStart = endDate.withDayOfYear(1);
+        LocalDate prevYearStart = currYearStart.minusYears(1);
+        LocalDate prevYearEnd = endDate.minusYears(1);
+
+        BigDecimal currYearSpend = expenseRepository.sumTotalByUserAndExpenseDateBetween(user, currYearStart, endDate);
+        if (currYearSpend == null) currYearSpend = BigDecimal.ZERO;
+
+        BigDecimal prevYearSpend = expenseRepository.sumTotalByUserAndExpenseDateBetween(user, prevYearStart, prevYearEnd);
+        if (prevYearSpend == null) prevYearSpend = BigDecimal.ZERO;
+
+        if (remote != null) {
+            AnalyticsResponse result = remote.analytics(Map.of(
+                    "startDate", startDate.toString(), "endDate", endDate.toString(), "months", months,
+                    "daily", dailySpendingMap, "heatmap", heatmap,
+                    "currentCategories", currentCatMap, "previousCategories", prevCatMap,
+                    "currentYear", currYearSpend, "previousYear", prevYearSpend));
+            timer.stop(meterRegistry.timer("sem.cache.load", "cache", "analytics"));
+            return result;
         }
 
         BigDecimal totalPeriodSpending = dailySpendingMap.values().stream()
@@ -104,19 +143,6 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             movingAverage.add(new AnalyticsResponse.MovingAveragePoint(current, ma));
         }
 
-        // Category Growth vs Previous Period
-        LocalDate prevStartDate = startDate.minusMonths(months);
-        LocalDate prevEndDate = startDate.minusDays(1);
-
-        List<Object[]> currentCatSummary = expenseRepository.findCategoryExpensesSummary(user, startDate, endDate);
-        List<Object[]> prevCatSummary = expenseRepository.findCategoryExpensesSummary(user, prevStartDate, prevEndDate);
-
-        Map<String, BigDecimal> currentCatMap = new HashMap<>();
-        for (Object[] row : currentCatSummary) currentCatMap.put((String) row[0], (BigDecimal) row[1]);
-
-        Map<String, BigDecimal> prevCatMap = new HashMap<>();
-        for (Object[] row : prevCatSummary) prevCatMap.put((String) row[0], (BigDecimal) row[1]);
-
         Map<String, Double> categoryGrowth = new HashMap<>();
         for (Map.Entry<String, BigDecimal> entry : currentCatMap.entrySet()) {
             String cat = entry.getKey();
@@ -132,17 +158,6 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                 categoryGrowth.put(cat, growth);
             }
         }
-
-        // YoY Comparison
-        LocalDate currYearStart = endDate.withDayOfYear(1);
-        LocalDate prevYearStart = currYearStart.minusYears(1);
-        LocalDate prevYearEnd = endDate.minusYears(1);
-
-        BigDecimal currYearSpend = expenseRepository.sumTotalByUserAndExpenseDateBetween(user, currYearStart, endDate);
-        if (currYearSpend == null) currYearSpend = BigDecimal.ZERO;
-
-        BigDecimal prevYearSpend = expenseRepository.sumTotalByUserAndExpenseDateBetween(user, prevYearStart, prevYearEnd);
-        if (prevYearSpend == null) prevYearSpend = BigDecimal.ZERO;
 
         double yoyGrowth = 0.0;
         if (prevYearSpend.compareTo(BigDecimal.ZERO) > 0) {

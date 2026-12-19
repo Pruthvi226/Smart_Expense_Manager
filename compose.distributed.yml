@@ -1,0 +1,139 @@
+# Isolated multi-service staging; separate data owners and private networks.
+name: sem-distributed
+services:
+  identity-db:
+    image: mysql:8.0
+    mem_limit: 768m
+    environment:
+      MYSQL_DATABASE: identity
+      MYSQL_USER: identity
+      MYSQL_PASSWORD: ${SEM_IDENTITY_DB_PASSWORD:?Generate identity database password}
+      MYSQL_ROOT_PASSWORD: ${SEM_IDENTITY_ROOT_PASSWORD:?Generate identity root password}
+    volumes: [identity_data:/var/lib/mysql]
+    networks: [identity_db]
+    healthcheck: &db-health
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -u$$MYSQL_USER $$MYSQL_DATABASE -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+    restart: unless-stopped
+  ledger-db:
+    image: mysql:8.0
+    mem_limit: 768m
+    environment:
+      MYSQL_DATABASE: ledger
+      MYSQL_USER: ledger
+      MYSQL_PASSWORD: ${SEM_LEDGER_DB_PASSWORD:?Generate ledger database password}
+      MYSQL_ROOT_PASSWORD: ${SEM_LEDGER_ROOT_PASSWORD:?Generate ledger root password}
+    volumes: [ledger_data:/var/lib/mysql]
+    networks: [ledger_db]
+    healthcheck: *db-health
+    restart: unless-stopped
+  identity:
+    image: sem-distributed-identity:stage
+    build:
+      context: .
+      dockerfile: deploy/render/Dockerfile
+    mem_limit: 768m
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,cloud-free
+      SPRING_DATASOURCE_URL: jdbc:mysql://identity-db:3306/identity?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: identity
+      SPRING_DATASOURCE_PASSWORD: ${SEM_IDENTITY_DB_PASSWORD:?Generate identity database password}
+      JWT_SECRET: ${SEM_IDENTITY_JWT_SECRET:?Generate JWT secret}
+      APP_PUBLIC_BASE_URL: ${SEM_DISTRIBUTED_PUBLIC_URL:-http://localhost:3200}
+      APP_MAIL_ENABLED: "false"
+      APP_MICROSERVICES_ENABLED: "true"
+      APP_MICROSERVICES_TOKEN: ${SEM_SERVICE_TOKEN:?Generate analytics and notification token}
+      APP_RATE_LIMIT_MAX_REQUESTS_PER_MINUTE: "1800"
+      APP_DISTRIBUTED_ROLE: identity
+      APP_DISTRIBUTED_LEDGER_URL: http://ledger:10000
+      APP_DISTRIBUTED_DELETION_TOKEN: ${SEM_DELETION_TOKEN:?Generate dedicated deletion token}
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
+    depends_on:
+      identity-db: {condition: service_healthy}
+      notifications: {condition: service_healthy}
+    networks: [identity_db, identity_edge, private_events]
+    restart: unless-stopped
+  ledger:
+    image: sem-distributed-ledger:stage
+    build:
+      context: .
+      dockerfile: deploy/render/Dockerfile
+    mem_limit: 768m
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,cloud-free
+      SPRING_DATASOURCE_URL: jdbc:mysql://ledger-db:3306/ledger?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ledger
+      SPRING_DATASOURCE_PASSWORD: ${SEM_LEDGER_DB_PASSWORD:?Generate ledger database password}
+      JWT_SECRET: ${SEM_LEDGER_JWT_SECRET:?Generate separate ledger JWT secret}
+      APP_PUBLIC_BASE_URL: ${SEM_DISTRIBUTED_PUBLIC_URL:-http://localhost:3200}
+      APP_MAIL_ENABLED: "false"
+      APP_MICROSERVICES_ENABLED: "true"
+      APP_MICROSERVICES_TOKEN: ${SEM_SERVICE_TOKEN:?Generate analytics and notification token}
+      APP_RATE_LIMIT_MAX_REQUESTS_PER_MINUTE: "1800"
+      APP_DISTRIBUTED_ROLE: ledger
+      APP_DISTRIBUTED_GATEWAY_TOKEN: ${SEM_GATEWAY_TOKEN:?Generate gateway token}
+      APP_DISTRIBUTED_DELETION_TOKEN: ${SEM_DELETION_TOKEN:?Generate deletion token}
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
+    depends_on:
+      ledger-db: {condition: service_healthy}
+      analytics: {condition: service_healthy}
+      notifications: {condition: service_healthy}
+    networks: [ledger_db, ledger_edge, private_events]
+    restart: unless-stopped
+  analytics:
+    image: sem-distributed-analytics:stage
+    build: ./microservices
+    mem_limit: 192m
+    environment:
+      APP_MICROSERVICES_TOKEN: ${SEM_SERVICE_TOKEN:?Generate service token}
+    healthcheck: &python-health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    networks: [private_events]
+    restart: unless-stopped
+  notifications:
+    image: sem-distributed-notifications:stage
+    build: ./microservices
+    mem_limit: 192m
+    command: ["uvicorn","notifications:app_factory","--factory","--host","0.0.0.0","--port","8000","--limit-concurrency","32"]
+    environment:
+      APP_MICROSERVICES_TOKEN: ${SEM_SERVICE_TOKEN:?Generate service token}
+      NOTIFICATION_DB: /data/notifications.sqlite3
+    volumes: [notification_data:/data]
+    healthcheck: *python-health
+    networks: [private_events]
+    restart: unless-stopped
+  gateway:
+    image: sem-distributed-gateway:stage
+    build: ./microservices
+    mem_limit: 256m
+    command: ["uvicorn","gateway:app_factory","--factory","--host","0.0.0.0","--port","8000","--limit-concurrency","48"]
+    environment:
+      SEM_GATEWAY_TOKEN: ${SEM_GATEWAY_TOKEN:?Generate gateway token}
+      IDENTITY_URL: http://identity:10000
+      LEDGER_URL: http://ledger:10000
+      ANALYTICS_URL: http://analytics:8000
+      NOTIFICATIONS_URL: http://notifications:8000
+    ports:
+      - "127.0.0.1:${SEM_DISTRIBUTED_PORT:-3200}:8000"
+    depends_on:
+      identity: {condition: service_healthy}
+      ledger: {condition: service_healthy}
+    healthcheck: *python-health
+    networks: [identity_edge, ledger_edge, private_events, edge]
+    restart: unless-stopped
+networks:
+  identity_db: {internal: true}
+  ledger_db: {internal: true}
+  identity_edge: {internal: true}
+  ledger_edge: {internal: true}
+  private_events: {internal: true}
+  edge: {}
+volumes:
+  identity_data: {}
+  ledger_data: {}
+  notification_data: {}

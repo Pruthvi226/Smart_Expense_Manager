@@ -27,6 +27,11 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final SecurityUtil securityUtil;
     private final TotpService totpService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.smartexpensemanager.microservices.MicroserviceClient remote;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.smartexpensemanager.microservices.MicroserviceOutbox outbox;
+
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
@@ -138,7 +143,7 @@ public class UserServiceImpl implements UserService {
         archive.put("accounts", jdbcTemplate.queryForList("SELECT * FROM accounts WHERE user_id = ?", userId));
         archive.put("goals", jdbcTemplate.queryForList("SELECT * FROM financial_goals WHERE user_id = ?", userId));
         archive.put("recurringTransactions", jdbcTemplate.queryForList("SELECT * FROM recurring_transactions WHERE user_id = ?", userId));
-        archive.put("notifications", jdbcTemplate.queryForList("SELECT * FROM notifications WHERE user_id = ?", userId));
+        archive.put("notifications", remote == null ? jdbcTemplate.queryForList("SELECT * FROM notifications WHERE user_id = ?", userId) : remote.export(userId));
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(archive);
         } catch (Exception exception) {
@@ -162,6 +167,7 @@ public class UserServiceImpl implements UserService {
         jdbcTemplate.update("DELETE FROM accounts WHERE user_id = ?", userId);
         jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
         jdbcTemplate.update("DELETE FROM idempotency_keys WHERE user_id = ?", userId);
+        if (outbox != null) outbox.deleteUser(userId);
         jdbcTemplate.update("DELETE FROM notifications WHERE user_id = ?", userId);
         jdbcTemplate.update("DELETE FROM audit_logs WHERE user_id = ?", userId);
         jdbcTemplate.update("DELETE FROM budgets WHERE user_id = ?", userId);

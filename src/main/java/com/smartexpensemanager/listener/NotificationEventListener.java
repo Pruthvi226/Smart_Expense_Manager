@@ -15,6 +15,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="app.microservices.enabled", havingValue="false", matchIfMissing=true)
 public class NotificationEventListener {
 
     public NotificationEventListener(NotificationRepository notificationRepository, NotificationService notificationService) {

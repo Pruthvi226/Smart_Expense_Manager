@@ -36,20 +36,35 @@ public class FinancialPlanningService {
         if (request.fromAccountId().equals(request.toAccountId())) {
             throw new IllegalArgumentException("Source and destination accounts must be different");
         }
-        if (request.idempotencyKey() != null) {
-            Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM account_transfers WHERE user_id = ? AND idempotency_key = ?",
-                    Integer.class, userId, request.idempotencyKey());
-            if (count != null && count > 0) {
+        // One per-user lock serializes transfer decisions and replay checks.
+        // The debit, credit and journal row still commit in one local transaction.
+        jdbcTemplate.queryForObject("SELECT id FROM users WHERE id=? FOR UPDATE", Long.class,userId);
+        BigDecimal amount = request.amount().setScale(2, java.math.RoundingMode.HALF_UP);
+        if (amount.signum()<=0) throw new IllegalArgumentException("Transfer must be at least 0.01");
+        LocalDate transferDate=request.transferDate()!=null ? request.transferDate() : LocalDate.now();
+        if (request.idempotencyKey() != null && !request.idempotencyKey().isBlank()) {
+            var prior=jdbcTemplate.queryForList(
+                "SELECT from_account_id,to_account_id,amount,transfer_date,note FROM account_transfers WHERE user_id=? AND idempotency_key=?",
+                userId,request.idempotencyKey());
+            if (!prior.isEmpty()) {
+                var row=prior.get(0);
+                boolean equal=((Number)row.get("from_account_id")).longValue()==request.fromAccountId() &&
+                    ((Number)row.get("to_account_id")).longValue()==request.toAccountId() &&
+                    ((BigDecimal)row.get("amount")).compareTo(amount)==0 &&
+                    (request.transferDate()==null || row.get("transfer_date").toString().equals(transferDate.toString())) &&
+                    java.util.Objects.equals(row.get("note"),request.note());
+                if (!equal) throw new IllegalArgumentException("Idempotency key reused with different transfer");
                 return;
             }
         }
-        BigDecimal amount = request.amount().setScale(2, java.math.RoundingMode.HALF_UP);
-        BigDecimal fromBalance = jdbcTemplate.queryForObject(
-                "SELECT current_balance FROM accounts WHERE id = ? AND user_id = ?", BigDecimal.class,
-                request.fromAccountId(), userId);
-        jdbcTemplate.queryForObject("SELECT current_balance FROM accounts WHERE id = ? AND user_id = ?", BigDecimal.class,
-                request.toAccountId(), userId);
+        // Deterministic row-lock order prevents opposite-direction deadlocks.
+        var locked=jdbcTemplate.queryForList(
+                "SELECT id,current_balance FROM accounts WHERE user_id=? AND id IN (?,?) AND is_active=TRUE ORDER BY id FOR UPDATE",
+                userId,request.fromAccountId(),request.toAccountId());
+        if (locked.size()!=2) throw new IllegalArgumentException("Account not found");
+        BigDecimal fromBalance=locked.stream()
+                .filter(row -> ((Number)row.get("id")).longValue()==request.fromAccountId())
+                .map(row -> (BigDecimal)row.get("current_balance")).findFirst().orElseThrow();
         if (fromBalance.compareTo(amount) < 0) {
             throw new IllegalArgumentException("Insufficient account balance");
         }
@@ -60,8 +75,8 @@ public class FinancialPlanningService {
         jdbcTemplate.update(
                 "INSERT INTO account_transfers (user_id, from_account_id, to_account_id, amount, transfer_date, note, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 userId, request.fromAccountId(), request.toAccountId(), amount,
-                request.transferDate() != null ? request.transferDate() : LocalDate.now(),
-                request.note(), request.idempotencyKey());
+                transferDate,
+                request.note(), (request.idempotencyKey()==null || request.idempotencyKey().isBlank()) ? null : request.idempotencyKey());
     }
 
     public List<Map<String, Object>> goals(Long userId) {
@@ -102,6 +117,10 @@ public class FinancialPlanningService {
     }
 
     public void createRecurring(Long userId, RecurringRequest request) {
+        if (request.accountId()!=null) {
+            Integer owned=jdbcTemplate.queryForObject("SELECT COUNT(*) FROM accounts WHERE id=? AND user_id=?",Integer.class,request.accountId(),userId);
+            if (owned==null || owned!=1) throw new IllegalArgumentException("Account not found");
+        }
         jdbcTemplate.update(
                 "INSERT INTO recurring_transactions (user_id, name, type, amount, category, frequency, next_run_date, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 userId, request.name(), request.type().toUpperCase(),

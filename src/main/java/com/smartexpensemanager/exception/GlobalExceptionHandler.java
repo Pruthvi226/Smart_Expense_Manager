@@ -146,6 +146,12 @@ public class GlobalExceptionHandler {
                 .message(message).path(request.getRequestURI()).build());
     }
 
+    @ExceptionHandler(com.smartexpensemanager.microservices.RemoteServiceException.class)
+    public ResponseEntity<ErrorResponse> unavailable(com.smartexpensemanager.microservices.RemoteServiceException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ErrorResponse.builder()
+                .status(503).message(ex.getMessage()).path(request.getRequestURI()).build());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGlobalException(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception on path {}: ", request.getRequestURI(), ex);

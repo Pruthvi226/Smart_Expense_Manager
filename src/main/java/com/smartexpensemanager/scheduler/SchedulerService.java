@@ -26,6 +26,11 @@ public class SchedulerService {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private RecurringExecutionService recurringWorker;
+    @org.springframework.beans.factory.annotation.Value("${app.distributed.role:legacy}")
+    private String role="legacy";
+
     @PostConstruct
     public void catchUpRecurringTransactionsOnStartup() {
         try {
@@ -68,56 +73,17 @@ public class SchedulerService {
     }
 
     @Scheduled(cron = "0 15 1 * * ?")
-    @Transactional
     public void processRecurringTransactions() {
-        LocalDate today = LocalDate.now();
-        List<Map<String, Object>> due = jdbcTemplate.queryForList(
-                "SELECT id, user_id, name, type, amount, category, next_run_date, frequency FROM recurring_transactions WHERE active = TRUE AND next_run_date <= ? ORDER BY next_run_date LIMIT 500",
-                today);
-        for (Map<String, Object> row : due) {
-            Long recurringId = ((Number) row.get("id")).longValue();
-            Long userId = ((Number) row.get("user_id")).longValue();
-            LocalDate dueDate = ((java.sql.Date) row.get("next_run_date")).toLocalDate();
-            Integer executions = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM recurring_executions WHERE recurring_id = ? AND execution_date = ?",
-                    Integer.class, recurringId, dueDate);
-            if (executions != null && executions > 0) {
-                continue;
-            }
+        if ("identity".equals(role) || recurringWorker==null) return;
+        LocalDate today=LocalDate.now();
+        var due=jdbcTemplate.queryForList(
+                "SELECT id FROM recurring_transactions WHERE active=TRUE AND next_run_date<=? ORDER BY next_run_date LIMIT 500",today);
+        for (var row:due) {
             try {
-                String type = String.valueOf(row.get("type")).toUpperCase();
-                String name = String.valueOf(row.get("name"));
-                java.math.BigDecimal amount = (java.math.BigDecimal) row.get("amount");
-                String category = String.valueOf(row.get("category"));
-                if ("INCOME".equals(type)) {
-                    jdbcTemplate.update(
-                            "INSERT INTO incomes (source, amount, description, income_date, user_id) VALUES (?, ?, ?, ?, ?)",
-                            name, amount, "Recurring transaction", dueDate, userId);
-                } else {
-                    jdbcTemplate.update(
-                            "INSERT INTO expenses (title, amount, category, description, expense_date, user_id) VALUES (?, ?, ?, ?, ?, ?)",
-                            name, amount, category, "Recurring transaction", dueDate, userId);
-                }
-                jdbcTemplate.update(
-                        "INSERT INTO recurring_executions (recurring_id, user_id, execution_date, status) VALUES (?, ?, ?, 'SUCCESS')",
-                        recurringId, userId, dueDate);
-                LocalDate next = nextRecurringDate(dueDate, String.valueOf(row.get("frequency")));
-                jdbcTemplate.update("UPDATE recurring_transactions SET next_run_date = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", next, recurringId);
-            } catch (Exception e) {
-                jdbcTemplate.update(
-                        "INSERT INTO recurring_executions (recurring_id, user_id, execution_date, status, error_message) VALUES (?, ?, ?, 'FAILED', ?)",
-                        recurringId, userId, dueDate, e.getMessage());
-                log.error("Recurring transaction {} failed for user {}: {}", recurringId, userId, e.getMessage());
+                recurringWorker.execute(((Number)row.get("id")).longValue(),today);
+            } catch (RuntimeException e) {
+                log.warn("Recurring occurrence deferred after transaction rollback ({})",e.getClass().getSimpleName());
             }
         }
-    }
-
-    private LocalDate nextRecurringDate(LocalDate date, String frequency) {
-        return switch (frequency.toUpperCase()) {
-            case "WEEKLY" -> date.plusWeeks(1);
-            case "QUARTERLY" -> date.plusMonths(3);
-            case "YEARLY" -> date.plusYears(1);
-            default -> date.plusMonths(1);
-        };
     }
 }

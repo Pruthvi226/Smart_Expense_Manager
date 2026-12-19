@@ -22,7 +22,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitingFilter.class);
 
-    private static final int MAX_REQUESTS_PER_MINUTE = 100;
+    @org.springframework.beans.factory.annotation.Value("${app.rate-limit.max-requests-per-minute:100}")
+    private int maxRequestsPerMinute=100;
     private final Map<String, RequestCounter> requestCounts = new ConcurrentHashMap<>();
 
     @Override
@@ -52,11 +53,11 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             }
         });
 
-        if (counter.count.get() > MAX_REQUESTS_PER_MINUTE) {
+        if (counter.count.get() > maxRequestsPerMinute) {
             log.warn("Rate limit exceeded for IP: {}", clientIp);
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setHeader("Retry-After", "60");
-            response.setHeader("X-RateLimit-Limit", String.valueOf(MAX_REQUESTS_PER_MINUTE));
+            response.setHeader("X-RateLimit-Limit", String.valueOf(maxRequestsPerMinute));
             response.setHeader("X-RateLimit-Remaining", "0");
             response.setContentType("application/json");
             response.getWriter().write("{\"status\":429,\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded. Try again in a minute.\"}");

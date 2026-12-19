@@ -10,6 +10,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
@@ -29,16 +31,15 @@ class FinancialPlanningServiceTest {
                 10L, 20L, new BigDecimal("500.00"), LocalDate.now(), "test", "key-1");
 
         when(jdbcTemplate.queryForObject(
-                contains("FROM account_transfers"), eq(Integer.class), eq(42L), eq("key-1")))
-                .thenReturn(0);
-        when(jdbcTemplate.queryForObject(
-                contains("FROM accounts"), eq(BigDecimal.class), eq(10L), eq(42L)))
-                .thenReturn(new BigDecimal("100.00"));
-        when(jdbcTemplate.queryForObject(
-                contains("FROM accounts"), eq(BigDecimal.class), eq(20L), eq(42L)))
-                .thenReturn(new BigDecimal("200.00"));
+                contains("FROM users"), eq(Long.class), eq(42L))).thenReturn(42L);
+        when(jdbcTemplate.queryForList(contains("FROM account_transfers"), eq(42L), eq("key-1")))
+                .thenReturn(List.of());
+        when(jdbcTemplate.queryForList(contains("FROM accounts"), eq(42L), eq(10L), eq(20L)))
+                .thenReturn(List.of(Map.of("id", 10L, "current_balance", new BigDecimal("100.00")),
+                        Map.of("id", 20L, "current_balance", new BigDecimal("200.00"))));
 
-        assertThrows(IllegalArgumentException.class, () -> service.transfer(42L, request));
+        var error = assertThrows(IllegalArgumentException.class, () -> service.transfer(42L, request));
+        org.junit.jupiter.api.Assertions.assertEquals("Insufficient account balance", error.getMessage());
     }
 
     @Test

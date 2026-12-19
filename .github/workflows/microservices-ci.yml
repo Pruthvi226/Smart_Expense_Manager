@@ -1,0 +1,35 @@
+name: Microservices staging verification
+on:
+  push:
+    branches: [feature/microservices]
+  pull_request:
+    paths:
+      - 'microservices/**'
+      - 'compose.microservices.yml'
+      - 'src/**'
+      - '.github/workflows/microservices-ci.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SEM_STAGE_DB_PASSWORD: ${{ github.run_id }}-synthetic-db-only
+      SEM_STAGE_ROOT_PASSWORD: ${{ github.run_id }}-synthetic-root-only
+      SEM_STAGE_INTERNAL_TOKEN: synthetic-ci-internal-token-not-for-deployment-123456789
+      SEM_STAGE_JWT_SECRET: synthetic-ci-jwt-signing-key-not-for-deployment-123456789012345678901234567890
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r microservices/requirements.txt httpx==0.28.1
+      - run: cd microservices && python -m unittest -v test_services
+      - run: docker compose -f compose.microservices.yml config --quiet
+      - run: docker compose -f compose.microservices.yml up -d --build --wait --wait-timeout 300
+      - run: python microservices/e2e.py
+      - if: failure()
+        run: docker compose -f compose.microservices.yml logs --tail 100
+      - if: always()
+        run: docker compose -f compose.microservices.yml down -v

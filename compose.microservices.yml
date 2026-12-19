@@ -1,0 +1,80 @@
+# Isolated staging profile. Never use existing production volumes or credentials.
+name: sem-microservices
+services:
+  mysql:
+    image: mysql:8.0
+    mem_limit: 768m
+    environment:
+      MYSQL_DATABASE: sem_microservices
+      MYSQL_USER: sem
+      MYSQL_PASSWORD: ${SEM_STAGE_DB_PASSWORD:?Set a staging DB password}
+      MYSQL_ROOT_PASSWORD: ${SEM_STAGE_ROOT_PASSWORD:?Set a staging root password}
+    volumes:
+      - stage_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -usem sem_microservices -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    networks: [private]
+    restart: unless-stopped
+  analytics:
+    build: ./microservices
+    image: sem-analytics:stage
+    mem_limit: 192m
+    environment:
+      APP_MICROSERVICES_TOKEN: ${SEM_STAGE_INTERNAL_TOKEN:?Set a separate internal token}
+    healthcheck: &service-health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    networks: [private]
+    restart: unless-stopped
+  notifications:
+    build: ./microservices
+    image: sem-notifications:stage
+    command: ["uvicorn", "notifications:app_factory", "--factory", "--host", "0.0.0.0", "--port", "8000", "--limit-concurrency", "32"]
+    mem_limit: 192m
+    environment:
+      APP_MICROSERVICES_TOKEN: ${SEM_STAGE_INTERNAL_TOKEN:?Set a separate internal token}
+      NOTIFICATION_DB: /data/notifications.sqlite3
+    volumes:
+      - stage_notifications:/data
+    healthcheck: *service-health
+    networks: [private]
+    restart: unless-stopped
+  core:
+    build:
+      context: .
+      dockerfile: deploy/render/Dockerfile
+    image: sem-core:stage
+    mem_limit: 768m
+    ports:
+      - "127.0.0.1:${SEM_STAGE_PORT:-3100}:10000"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,cloud-free
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/sem_microservices?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: sem
+      SPRING_DATASOURCE_PASSWORD: ${SEM_STAGE_DB_PASSWORD:?Set a staging DB password}
+      JWT_SECRET: ${SEM_STAGE_JWT_SECRET:?Set a distinct JWT secret of at least 64 characters}
+      APP_PUBLIC_BASE_URL: ${SEM_STAGE_PUBLIC_URL:-http://localhost:3100}
+      APP_MAIL_ENABLED: "false"
+      APP_MICROSERVICES_ENABLED: "true"
+      APP_MICROSERVICES_TOKEN: ${SEM_STAGE_INTERNAL_TOKEN:?Set a separate internal token}
+      APP_MICROSERVICES_ANALYTICS_URL: http://analytics:8000
+      APP_MICROSERVICES_NOTIFICATIONS_URL: http://notifications:8000
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"
+    depends_on:
+      mysql: {condition: service_healthy}
+      analytics: {condition: service_healthy}
+      notifications: {condition: service_healthy}
+    networks: [private, edge]
+    restart: unless-stopped
+networks:
+  private:
+    internal: true
+  edge:
+volumes:
+  stage_mysql:
+  stage_notifications:
