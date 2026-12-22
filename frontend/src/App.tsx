@@ -1,7 +1,8 @@
 import React, { lazy, Suspense, useCallback, useState } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { NotificationProvider } from './context/NotificationContext';
-import { ExpenseProvider } from './context/ExpenseContext';
+import { useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthProvider';
+import { NotificationProvider } from './context/NotificationProvider';
+import { ExpenseProvider } from './context/ExpenseProvider';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopNav } from './components/layout/TopNav';
 import { CommandPalette } from './components/layout/CommandPalette';
