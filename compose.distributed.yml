@@ -114,6 +114,8 @@ services:
     command: ["uvicorn","gateway:app_factory","--factory","--host","0.0.0.0","--port","8000","--limit-concurrency","48"]
     environment:
       SEM_GATEWAY_TOKEN: ${SEM_GATEWAY_TOKEN:?Generate gateway token}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
       IDENTITY_URL: http://identity:10000
       LEDGER_URL: http://ledger:10000
       ANALYTICS_URL: http://analytics:8000

@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { request, isDemoMode } from '../services/api';
 import { InlineText } from '../components/ui/InlineText';
+import { GeminiAction, CopilotDetails } from '../components/ai/GeminiTools';
+import { localQuestion } from '../lib/copilot';
 import type { AiQueryResult } from '../types';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -18,6 +20,7 @@ interface ChatMessage {
   copied?: boolean;
   insights?: string[];
   suggestedAction?: string;
+  result?: AiQueryResult;
 }
 
 interface Conversation {
@@ -29,6 +32,7 @@ interface Conversation {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const SUGGESTED_QUESTIONS = [
+  'Explain statistics',
   'How much did I spend on Food this month?',
   'How much did I spend this month?',
   'What is my biggest expense category?',
@@ -208,89 +212,12 @@ export const AiCopilotPage: React.FC = () => {
     e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px';
   };
 
-  const getAiResponse = useCallback(
-    async (query: string): Promise<AiQueryResult> => {
-      try {
-        return await request<AiQueryResult>('/ai/query', {
-          method: 'POST',
-          body: JSON.stringify({ query }),
-        });
-      } catch (failure) {
-        if (!isDemoMode()) {
-          return { query, answer: failure instanceof Error ? `Unable to load spending insights: ${failure.message}` : 'Unable to load spending insights. Please try again.', insights: [] };
-        }
-        // Smart mock responses based on query content
-        const q = query.toLowerCase();
-        if (q.includes('food') || q.includes('dining') || q.includes('grocery')) {
-          return {
-            query,
-            answer: "## Food & Dining Analysis — August 2026\n\nYour **Food & Dining** category has **exceeded its budget** this month:\n\n• **Total spent**: $950.00 / $900.00 budget limit\n• **Over budget by**: $50.00 (+5.6%)\n• **Top merchants**: Whole Foods ($142.60), Uber Eats ($58.40)\n\n## Breakdown\n\n- Groceries: $562.40 (59%)\n- Dining out: $248.00 (26%)\n- Food delivery: $139.60 (15%)\n\n**AI Recommendation**: Set a $200 weekly grocery budget and disable premium Uber Eats subscription to save ~$15/month.",
-            insights: [
-              'Food spending increased 14.2% vs July 2026.',
-              'Weekend dining spikes average $92 on Friday nights.',
-              'Grocery shopping frequency: 4x/month avg.'
-            ],
-            suggestedAction: 'Set $150/week Food & Dining alert threshold',
-          };
-        }
-        if (q.includes('predict') || q.includes('next month') || q.includes('forecast')) {
-          return {
-            query,
-            answer: "## Expense Forecast — September 2026\n\nBased on your 6-month spending patterns and seasonal trends:\n\n**Predicted Total Expenses**: **$4,650.00**\n\n• Housing & Utilities: $1,800 (unchanged)\n• Food & Dining: $870 (-8.4% with current optimization)\n• Shopping: $680 (-5.5%)\n• Infrastructure: $485 (stable)\n• Transportation: $420 (-6.7%)\n• Health & Wellness: $280 (stable)\n• Entertainment: $115\n\n## Savings Prediction\n\nWith current income of **$12,400/mo**, projected savings for September: **$7,750.00** (+2.2% vs August)",
-            insights: [
-              'Seasonal patterns suggest lower utility costs in Sep.',
-              'No major subscriptions renewing next month.',
-              'Travel budget allocation not triggered.'
-            ],
-            suggestedAction: 'Review Shopping budget — projected 15% overage risk',
-            predictedNextMonthExpense: 4650.00,
-          };
-        }
-        if (q.includes('biggest') || q.includes('largest') || q.includes('top')) {
-          return {
-            query,
-            answer: "## Your Biggest Expense Categories — August 2026\n\n**1. Housing & Utilities** — $1,800.00 (37.3%)\n- Rent, electricity, internet\n\n**2. Food & Dining** — $950.00 (19.7%)\n- ⚠️ Over budget by $50\n\n**3. Shopping & Electronics** — $720.00 (14.9%)\n- Apple Store, Amazon purchases\n\n**4. Infrastructure & Tech** — $485.20 (10.1%)\n- AWS Cloud Services\n\n**5. Health & Wellness** — $280.00 (5.8%)\n- Equinox Fitness Club membership\n\n## AI Insight\n\nHousing at **37.3%** of total spend is within healthy range (recommended <40%). Consider **negotiating your AWS reserved instances** for a potential $85/mo saving.",
-            insights: [
-              'Housing is your largest fixed cost at $1,800/mo.',
-              'AWS costs could be optimized with reserved instances.',
-              'Shopping discretionary spend within healthy range.'
-            ],
-            suggestedAction: 'Explore AWS Reserved Instances — save $85/month',
-          };
-        }
-        if (q.includes('reduc') || q.includes('sav') || q.includes('optimiz') || q.includes('cut')) {
-          return {
-            query,
-            answer: "## Expense Optimization Strategy — Top 5 Recommendations\n\n**1. Dining Delivery Audit** 🍔\nCurrent delivery apps: $139.60/mo across 3 platforms\n- Cancel premium Uber Eats subscription → Save **$14.99/mo**\n- Set delivery budget alert at $100/mo\n\n**2. AWS Cost Optimization** ☁️\nCurrent cloud spend: $485.20/mo\n- Switch dev environments to spot instances → Save **$85/mo**\n- Enable AWS Cost Explorer alerts\n\n**3. Fitness Membership Review** 💪\nEquinox All-Access: $280/mo\n- Negotiate corporate rate or downgrade plan → Save **$60-$100/mo**\n\n**4. Subscription Audit** 📱\nDetected 6 active SaaS subscriptions\n- 2 potentially duplicate tools detected\n- Estimated savings: **$28/mo**\n\n**5. Grocery Consolidation** 🛒\nShopping at 3+ stores/week\n- Consolidate to weekly bulk shop → Reduce food waste by ~15%\n\n## Total Potential Monthly Savings: **$187 - $227**",
-            insights: [
-              'Subscription overlap detected — 2 tools with similar features.',
-              'AWS spend 18% above industry benchmark for similar workload.',
-              'Dining delivery frequency increased 3x in last 30 days.'
-            ],
-            suggestedAction: 'Start with the AWS cost audit — highest ROI action',
-          };
-        }
-        // Generic fallback
-        return {
-          query,
-          answer: "## Financial Analysis — August 2026\n\nBased on your current transaction data:\n\n**Overall Financial Health**: 89/100 ✅\n\n• **Monthly Income**: $12,400.00\n• **Monthly Expenses**: $4,820.50\n• **Net Savings**: $7,579.50 (61.1% savings rate)\n• **MoM Change**: +18.4% improvement\n\n## Key Insights\n\nYour **financial velocity** is in the top 8% of SmartExpense users. Your savings discipline is exemplary — maintaining above 60% savings rate is exceptional.\n\n**Areas to watch**:\n- Food & Dining budget slightly exceeded\n- Shopping spend approaching 90% of budget\n\nWould you like a deeper breakdown of any specific category?",
-          insights: [
-            'Your savings rate of 61.1% is well above the recommended 20-30%.',
-            'Emergency fund projected to reach 6-month target in March 2027.',
-            '2 budget categories currently at risk level.'
-          ],
-          suggestedAction: 'Review Food & Dining budget threshold',
-        };
-      }
-    },
-    []
-  );
-
   const sendMessage = useCallback(
-    async (queryText?: string) => {
-      const q = queryText || input.trim();
-      if (!q || isGenerating) return;
-
+    async (queryText?: string, useGemini = false) => {
+      const typed = queryText || input.trim();
+      if (!typed || isGenerating) return;
+      const previous = [...activeConv.messages].reverse().find(m => m.result?.mode === 'RULE_BASED' || m.result?.mode === 'LOCAL_FALLBACK');
+      const q = useGemini || queryText ? typed : localQuestion(typed, previous?.result?.query);
       setInput('');
       if (inputRef.current) {
         inputRef.current.style.height = 'auto';
@@ -323,7 +250,14 @@ export const AiCopilotPage: React.FC = () => {
       );
       setIsGenerating(true);
 
-      const result = await getAiResponse(q);
+      let result: AiQueryResult;
+      try {
+        result = await request<AiQueryResult>('/ai/query', {
+          method: 'POST', body: JSON.stringify({ query: q, useGemini }),
+        });
+      } catch (failure) {
+        result = { query: q, answer: failure instanceof Error ? 'Unable to load spending insights. ' + failure.message : 'Unable to load spending insights. Please try again.' };
+      }
       if (generation !== generationRef.current) return;
       const fullText = result.answer || 'No insight was returned. Please try another question.';
 
@@ -338,6 +272,7 @@ export const AiCopilotPage: React.FC = () => {
                     ? {
                         ...m,
                         text: fullText,
+                        result,
                         isStreaming: false,
                         insights: result.insights ?? [],
                         suggestedAction: result.suggestedAction ?? undefined,
@@ -350,7 +285,7 @@ export const AiCopilotPage: React.FC = () => {
       );
       setIsGenerating(false);
     },
-    [input, isGenerating, activeConvId, getAiResponse]
+    [input, isGenerating, activeConvId, activeConv.messages]
   );
 
   const stopGeneration = () => {
@@ -618,6 +553,7 @@ export const AiCopilotPage: React.FC = () => {
                   )}
                 </div>
 
+                {msg.result && <CopilotDetails result={msg.result} disabled={isGenerating} onCalculate={q => sendMessage(q)} />}
                 {/* Insights sub-cards */}
                 {msg.insights && msg.insights.length > 0 && !msg.isStreaming && (
                   <div className="w-full space-y-1.5 pl-1">
@@ -628,13 +564,7 @@ export const AiCopilotPage: React.FC = () => {
                       </div>
                     ))}
                     {msg.suggestedAction && (
-                      <button
-                        onClick={() => sendMessage(msg.suggestedAction!)}
-                        className="text-[10px] text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1 ml-1"
-                      >
-                        <Zap size={10} />
-                        Suggested: {msg.suggestedAction}
-                      </button>
+                      <p className="text-[11px] text-cyan-300">{msg.suggestedAction}</p>
                     )}
                   </div>
                 )}
@@ -675,6 +605,7 @@ export const AiCopilotPage: React.FC = () => {
 
         {/* ── Input Area ─────────────────────────────────────────────────── */}
         <div className="px-6 pb-6 pt-2 shrink-0">
+          <GeminiAction disabled={!input.trim() || isGenerating} onAsk={() => sendMessage(undefined, true)} />
           <div className="relative flex items-end gap-3 bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 focus-within:border-indigo-500/50 transition-all shadow-2xl">
             <div className="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 mb-0.5">
               <DollarSign size={14} />
@@ -684,7 +615,8 @@ export const AiCopilotPage: React.FC = () => {
               value={input}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
-              placeholder="Ask anything about your finances… (Shift+Enter for new line)"
+              maxLength={500}
+              placeholder="Ask about expenses, income, budgets or trends…"
               rows={1}
               className="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none resize-none leading-relaxed min-h-[24px] max-h-[140px]"
             />
@@ -709,7 +641,7 @@ export const AiCopilotPage: React.FC = () => {
             </div>
           </div>
           <p className="text-center text-[10px] text-zinc-600 mt-2">
-            AI responses are based on your transaction data. Always verify with your financial advisor.
+            Check the date range and supporting records. Forecasts are estimates.
           </p>
         </div>
       </div>

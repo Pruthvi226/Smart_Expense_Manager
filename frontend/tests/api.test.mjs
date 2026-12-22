@@ -160,3 +160,24 @@ test('budget status follows the warning and overspend thresholds', async () => {
   assert.equal(budgetStatus(100, 100), 'warning');
   assert.equal(budgetStatus(101, 100), 'exceeded');
 });
+
+test('period follow-ups reuse only a prior local query with an unambiguous period', async () => {
+  const { localQuestion } = await loadModule('../src/lib/copilot.ts');
+  assert.equal(localQuestion('What about last month?', 'How much did I spend on food this month?'),
+    'How much did I spend on food last month?');
+  assert.equal(localQuestion('And yesterday?', 'Expenses at Metro in the last 7 days?'), 'Expenses at Metro yesterday?');
+  assert.equal(localQuestion('What about last month?'), 'What about last month?');
+  assert.equal(localQuestion('Yesterday?', 'Compare expenses with last month'), 'Yesterday?');
+  assert.equal(localQuestion('Today?', 'Income in November 2025'), 'Today?');
+});
+
+test('demo Copilot does not return invented financial data', async () => {
+  setup();
+  window.location.search = '?demo=1';
+  const api = await loadModule('../src/services/api.ts');
+  globalThis.fetch = async () => assert.fail('demo contacted the network');
+  const result = await api.request('/ai/query', { method: 'POST', body: JSON.stringify({ query: 'Explain statistics', useGemini: true }) });
+  assert.match(result.answer, /Demo mode/);
+  assert.doesNotMatch(result.answer, /\d/);
+  assert.deepEqual(result.insights, []);
+});

@@ -130,3 +130,11 @@ def notices_deleted():
 wait(notices_deleted)
 assert api("GET","/api/v1/expenses",token=b)[1]["totalElements"]==0
 print("PASS: separate database ownership, JWT identity boundary, ledger concurrency and replay, analytics, Copilot, notification outage, combined export and distributed deletion")
+
+# The distributed test deployment has no Google credential. Do not send live prompts from CI.
+capabilities = api("GET", "/api/v1/ai/capabilities", token=b)[1]
+assert isinstance(capabilities.get("gemini"), bool)
+if not capabilities["gemini"]:
+    fallback = api("POST", "/api/v1/ai/query", {"query": "Explain statistics", "useGemini": True}, b)[1]
+    assert fallback["mode"] == "LOCAL_FALLBACK" and "0.00" in fallback["answer"]
+print("PASS: Copilot capabilities and local-only operation without a provider key")

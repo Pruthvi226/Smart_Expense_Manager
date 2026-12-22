@@ -10,6 +10,7 @@ from uuid import uuid4
 import asyncio
 import time
 import httpx
+from gemini_copilot import Gemini
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import Response, JSONResponse
 
@@ -18,7 +19,8 @@ LEDGER = frozenset(("expenses", "incomes", "categories", "budgets", "planning", 
 EXPORT_FIELDS = frozenset(("expenses","incomes","budgets","accounts","goals","recurringTransactions","transfers","goalContributions","recurringExecutions","categories"))
 MAX_BODY = 1024 * 1024
 
-def create_app(identity=None, ledger=None, token=None, transport=None, analytics=None, notifications=None):
+def create_app(identity=None, ledger=None, token=None, transport=None, analytics=None, notifications=None, gemini_transport=None):
+    gemini = Gemini(gemini_transport)
     identity=(identity or os.environ.get("IDENTITY_URL","http://identity:10000")).rstrip("/")
     ledger=(ledger or os.environ.get("LEDGER_URL","http://ledger:10000")).rstrip("/")
     analytics=(analytics or os.environ.get("ANALYTICS_URL","http://analytics:8000")).rstrip("/")
@@ -159,6 +161,40 @@ def create_app(identity=None, ledger=None, token=None, transport=None, analytics
             limit(("actor",actor),180)
             private={k:v for k,v in headers.items() if k!="Authorization"}
             private.update({"X-SEM-Gateway-Token":token,"X-SEM-Actor":str(actor)})
+            if normalized == "ai/capabilities" and request.method == "GET":
+                return JSONResponse({"gemini": gemini.enabled}, headers={"Cache-Control": "no-store"})
+            if normalized == "ai/query" and request.method == "POST":
+                try:
+                    data = json.loads(payload)
+                    question = data["query"]
+                    if type(question) is not str or not question.strip() or len(question) > 500:
+                        raise ValueError
+                    if type(data.get("useGemini", False)) is not bool:
+                        raise ValueError
+                except (KeyError, ValueError, TypeError, RecursionError):
+                    raise HTTPException(400, "Enter a question of 1 to 500 characters")
+                cloud = data.get("useGemini", False)
+                if cloud:
+                    try:
+                        limit(("gemini", actor), 5)
+                    except HTTPException:
+                        proposal = None
+                    else:
+                        proposal = await gemini.interpret(question)
+                    if proposal:
+                        # Only a fresh, user-confirmed local POST can execute this interpretation.
+                        return JSONResponse({"query": question, "mode": "GEMINI_PREVIEW",
+                            "answer": "Check the filters and period before calculating.",
+                            "proposedQuery": proposal, "insights": []},
+                            headers={"Cache-Control": "no-store", "X-Correlation-ID": correlation})
+                private["Content-Type"] = "application/json"
+                result = await call("POST", ledger+path, headers=private,
+                                    body=json.dumps({"query": question}).encode())
+                if cloud and result.status_code == 200:
+                    answer = result.json()
+                    answer["mode"] = "LOCAL_FALLBACK"
+                    return JSONResponse(answer, headers={"Cache-Control": "no-store", "X-Correlation-ID": correlation})
+                return reply(result, correlation)
             return reply(await call(request.method,ledger+path,headers=private,query=query,body=payload),correlation)
         if path.startswith(("/internal","/actuator","/api")): raise HTTPException(404,"Unknown public route")
         if request.method not in ("GET","HEAD"): raise HTTPException(405,"Method not allowed")

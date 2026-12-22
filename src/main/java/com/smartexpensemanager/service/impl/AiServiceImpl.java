@@ -96,7 +96,7 @@ public class AiServiceImpl implements AiService {
         YearMonth month = parsed.month();
 
         if (parsed.unsupportedPeriod() || (month.isAfter(YearMonth.from(today)) && parsed.intent() != CopilotQuery.Intent.FORECAST)) {
-            return answer(queryText, "Please choose one recorded calendar month, such as this month, last month or November 2026.",
+            return answer(queryText, "Choose one recorded month, a date like 10 November 2025, or the last 7 days. Use calendar months for budgets and comparisons.",
                     null, BigDecimal.ZERO, List.of(), List.of(), null);
         }
         if (parsed.intent() == CopilotQuery.Intent.HELP || parsed.intent() == CopilotQuery.Intent.UNSUPPORTED) {
@@ -104,30 +104,65 @@ public class AiServiceImpl implements AiService {
                     null, BigDecimal.ZERO, List.of(), List.of("Local financial analytics; no external AI model."), null);
         }
         if (parsed.intent() == CopilotQuery.Intent.FORECAST) {
+            if (!CopilotQuery.totalForecast(parsed.text())) {
+                return clarify(queryText, "I can forecast total expenses only. Ask for next month's total expenses or a historical category total.");
+            }
             return forecast(user, queryText, today);
         }
 
-        List<Expense> expenses = expensesFor(user, month, today);
-        Set<String> knownCategories = new TreeSet<>();
-        expenses.stream().map(Expense::getCategory).filter(Objects::nonNull).forEach(knownCategories::add);
-        List<String> observedMatches = CopilotQuery.categories(parsed.text(), knownCategories);
+        String text = parsed.text();
+        String period = parsed.daily() ? parsed.start() + " through " + parsed.end() : month.toString();
+        var subject = CopilotQuery.subject(text);
+        boolean compare = parsed.intent() == CopilotQuery.Intent.COMPARE;
+        boolean compareIncome = compare && CopilotQuery.any(text, "income", "earnings", "salary", "earned");
+        if (compare && (CopilotQuery.any(text, "cash flow", "savings", "budget", "budgets") ||
+                compareIncome && CopilotQuery.any(text, "expenses", "spending", "spent"))) {
+            return clarify(queryText, "Compare either income or expenses across two months.");
+        }
+        if (compareIncome) {
+            if (subject != null) return clarify(queryText, "Only total recorded income can be compared.");
+            return comparison(queryText, parsed, today, "Income",
+                    orZero(incomeRepository.sumTotalByUserAndIncomeDateBetween(user, parsed.start(), parsed.end())),
+                    orZero(incomeRepository.sumTotalByUserAndIncomeDateBetween(user, parsed.comparison().atDay(1), comparisonEnd(parsed, today))),
+                    List.of(), true);
+        }
+        List<Expense> expenses = expenseRepository.findByUserAndExpenseDateBetween(user, parsed.start(), parsed.end());
+        List<Expense> prior = compare ? expenseRepository.findByUserAndExpenseDateBetween(user,
+                parsed.comparison().atDay(1), comparisonEnd(parsed, today)) : List.of();
+        Set<String> observed = new TreeSet<>();
+        for (var rows : List.of(expenses, prior))
+            rows.stream().map(Expense::getCategory).filter(Objects::nonNull).forEach(observed::add);
+        Set<String> known = new TreeSet<>(observed);
         categoryRepository.findByIsDefaultTrueOrUserId(userId).stream()
                 .filter(c -> "EXPENSE".equalsIgnoreCase(c.getType()))
-                .map(Category::getName).filter(Objects::nonNull).forEach(knownCategories::add);
-        List<String> categories = observedMatches.isEmpty() ? CopilotQuery.categories(parsed.text(), knownCategories) : observedMatches;
-        boolean scoped = !categories.isEmpty();
-        if (!scoped && CopilotQuery.asksForCategory(parsed.text()) && parsed.intent() == CopilotQuery.Intent.SUMMARY) {
-            return answer(queryText, "I could not identify that expense category. Use an exact category name from your workspace.",
-                    null, BigDecimal.ZERO, List.of(), knownCategories.stream().limit(10).toList(), null);
+                .map(Category::getName).filter(Objects::nonNull).forEach(known::add);
+
+        String filter = subject == null ? text : subject.name();
+        List<String> categories = resolveCategories(filter, observed, known);
+        boolean title = subject != null && (subject.title() || categories.isEmpty());
+        if (title && !subject.title() && List.of(expenses, prior).stream().flatMap(Collection::stream)
+                .noneMatch(e -> matchesTitle(e, filter))) {
+            return answer(queryText, "I could not identify that expense category or purchase title. Try an exact category or ask about spending at a merchant.",
+                    null, BigDecimal.ZERO, List.of(), known.stream().limit(10).toList(), null);
         }
-        List<Expense> selected = scoped ? expenses.stream().filter(e -> categories.stream()
-                .anyMatch(c -> CopilotQuery.normalize(c).equals(CopilotQuery.normalize(e.getCategory())))).toList() : expenses;
+        if (title && parsed.intent() == CopilotQuery.Intent.BUDGET)
+            return clarify(queryText, "Choose a budget category rather than a purchase title.");
+        boolean scoped = title || !categories.isEmpty();
+        if (scoped && (parsed.intent() == CopilotQuery.Intent.INCOME || parsed.intent() == CopilotQuery.Intent.CASHFLOW
+                || parsed.intent() == CopilotQuery.Intent.OVERVIEW))
+            return clarify(queryText, "Income and net cash flow are available for the whole period only.");
+        if (!scoped && CopilotQuery.any(text, "at", "from", "for") && !text.matches(".* for (?:this month|last month|today|yesterday|(?:the )?(?:last|past) [0-9]+ days)"))
+            return clarify(queryText, "Which expense category or purchase title should I use?");
+        java.util.function.Predicate<Expense> matches = e -> title ? matchesTitle(e, filter)
+                : !scoped || categories.stream().anyMatch(c -> sameName(c, e.getCategory()));
+        List<Expense> selected = expenses.stream().filter(matches).toList();
         BigDecimal total = sum(selected);
-        String label = scoped ? String.join(", ", categories) : "All expenses";
-        String period = month.toString();
+        String label = title ? "Purchases matching “" + filter + "”" : scoped ? String.join(", ", categories) : "All expenses";
         List<String> facts = new ArrayList<>(List.of("Period: " + period + " (" + selected.size() + " recorded transactions)",
                 "Amounts are in the workspace's recorded currency units."));
-        if (month.equals(YearMonth.from(today))) facts.add("Current month is partial; records through " + today + ".");
+        if (month.equals(YearMonth.from(today)) && !parsed.daily()) facts.add("Current month is partial through " + today + ".");
+        if (compare) return comparison(queryText, parsed, today, label, total,
+                sum(prior.stream().filter(matches).toList()), selected, false);
 
         switch (parsed.intent()) {
             case LARGEST_CATEGORY -> {
@@ -145,34 +180,24 @@ public class AiServiceImpl implements AiService {
                 return answer(queryText, "Your largest individual expense in " + period + " was " + expense.getTitle() + " (" + money(expense.getAmount()) + ") on " + expense.getExpenseDate() + ".",
                         expense.getCategory(), expense.getAmount(), List.of(expense), facts, null);
             }
-            case INCOME, CASHFLOW -> {
-                BigDecimal income = orZero(incomeRepository.sumTotalByUserAndIncomeDateBetween(user, month.atDay(1), periodEnd(month, today)));
+            case INCOME, CASHFLOW, OVERVIEW -> {
+                BigDecimal income = orZero(incomeRepository.sumTotalByUserAndIncomeDateBetween(user, parsed.start(), parsed.end()));
                 BigDecimal allExpenses = sum(expenses);
                 BigDecimal net = income.subtract(allExpenses);
                 facts.add("Recorded income: " + money(income));
                 facts.add("Recorded expenses: " + money(allExpenses));
                 facts.add("Net cash flow: " + money(net));
+                if (parsed.intent() == CopilotQuery.Intent.OVERVIEW) {
+                    if (income.signum() > 0)
+                        facts.add("Savings rate: " + money(net.multiply(BigDecimal.valueOf(100)).divide(income, 2, RoundingMode.HALF_UP)) + "%");
+                    categoryTotals(expenses).entrySet().stream().limit(5).forEach(e -> facts.add(e.getKey() + ": " + money(e.getValue())));
+                    return answer(queryText, "In " + period + " you recorded " + money(income) + " in income and "
+                            + money(total) + " in expenses. Net cash flow was " + money(net) + ".", "All", total, expenses, facts, null);
+                }
                 return answer(queryText, parsed.intent() == CopilotQuery.Intent.INCOME
                                 ? "Your recorded income for " + period + " is " + money(income) + "."
                                 : "Your recorded net cash flow for " + period + " is " + money(net) + " (income minus expenses; not a bank-account balance).",
                         "All", allExpenses, List.of(), facts, null);
-            }
-            case COMPARE -> {
-                YearMonth previous = month.minusMonths(1);
-                // Equal elapsed days for the active month; historical months use complete months.
-                LocalDate priorEnd = month.equals(YearMonth.from(today))
-                        ? previous.atDay(Math.min(today.getDayOfMonth(), previous.lengthOfMonth())) : previous.atEndOfMonth();
-                List<Expense> prior = expenseRepository.findByUserAndExpenseDateBetween(user, previous.atDay(1), priorEnd);
-                if (scoped) prior = prior.stream().filter(e -> categories.stream()
-                        .anyMatch(c -> CopilotQuery.normalize(c).equals(CopilotQuery.normalize(e.getCategory())))).toList();
-                BigDecimal priorTotal = sum(prior);
-                BigDecimal change = total.subtract(priorTotal);
-                facts.add("Previous period (" + previous.atDay(1) + " to " + priorEnd + "): " + money(priorTotal));
-                facts.add("Absolute change: " + money(change));
-                if (priorTotal.signum() > 0) facts.add("Percent change: " + money(change.multiply(BigDecimal.valueOf(100)).divide(priorTotal, 2, RoundingMode.HALF_UP)) + "%");
-                else facts.add("Percent change is unavailable because the previous recorded total is zero.");
-                return answer(queryText, label + " in " + period + ": " + money(total) + ", versus " + money(priorTotal) + " in the comparable prior period.",
-                        label, total, selected, facts, null);
             }
             case BUDGET -> {
                 var totals = categoryTotals(expenses);
@@ -191,6 +216,8 @@ public class AiServiceImpl implements AiService {
                         label, total, selected, facts.stream().limit(20).toList(), exceeded > 0 ? "Review categories that exceeded their recorded budgets." : null);
             }
             case SUMMARY -> {
+                if (title && selected.isEmpty())
+                    return answer(queryText, "No matching purchases for “" + filter + "” in " + period + ".", label, total, selected, facts, null);
                 categoryTotals(selected).entrySet().stream().limit(5).forEach(e -> facts.add(e.getKey() + ": " + money(e.getValue())));
                 return answer(queryText, label + " in " + period + " total " + money(total) + " across " + selected.size() + " recorded transactions.",
                         label, total, selected, facts, null);
@@ -220,12 +247,50 @@ public class AiServiceImpl implements AiService {
         return response;
     }
 
-    private List<Expense> expensesFor(User user, YearMonth month, LocalDate today) {
-        return expenseRepository.findByUserAndExpenseDateBetween(user, month.atDay(1), periodEnd(month, today));
+    private AiQueryResponse clarify(String query, String message) {
+        return answer(query, message, null, BigDecimal.ZERO, List.of(), List.of(), null);
     }
 
-    private static LocalDate periodEnd(YearMonth month, LocalDate today) {
-        return month.equals(YearMonth.from(today)) ? today : month.atEndOfMonth();
+    private static boolean sameName(String a, String b) {
+        return CopilotQuery.normalize(a).equals(CopilotQuery.normalize(b));
+    }
+
+    private static boolean matchesTitle(Expense e, String term) {
+        return CopilotQuery.contains(CopilotQuery.normalize(e.getTitle()), term);
+    }
+
+    private static List<String> resolveCategories(String filter, Set<String> observed, Set<String> known) {
+        // Resolve each requested category independently, including months without transactions.
+        List<String> exact = known.stream().filter(c -> sameName(c, filter)).toList();
+        if (!exact.isEmpty()) return exact;
+        Set<String> resolved = new TreeSet<>();
+        for (String part : filter.split(" and ")) {
+            List<String> names = CopilotQuery.categories(part, observed);
+            if (names.isEmpty()) names = CopilotQuery.categories(part, known);
+            if (names.isEmpty()) return List.of();
+            resolved.addAll(names);
+        }
+        return List.copyOf(resolved);
+    }
+
+    private static LocalDate comparisonEnd(CopilotQuery.Parsed parsed, LocalDate today) {
+        YearMonth prior = parsed.comparison();
+        return parsed.month().equals(YearMonth.from(today))
+                ? prior.atDay(Math.min(today.getDayOfMonth(), prior.lengthOfMonth())) : prior.atEndOfMonth();
+    }
+
+    private AiQueryResponse comparison(String query, CopilotQuery.Parsed parsed, LocalDate today, String label,
+                                       BigDecimal total, BigDecimal previous, List<Expense> selected, boolean income) {
+        BigDecimal delta = total.subtract(previous);
+        List<String> facts = new ArrayList<>();
+        facts.add("Period: " + parsed.start() + " to " + parsed.end());
+        facts.add("Previous period: " + parsed.comparison().atDay(1) + " to " + comparisonEnd(parsed, today));
+        facts.add("Change: " + money(delta));
+        facts.add(previous.signum() > 0
+                ? "Percent change: " + money(delta.multiply(BigDecimal.valueOf(100)).divide(previous, 2, RoundingMode.HALF_UP)) + "%"
+                : "Percent change is unavailable because the previous recorded total is zero.");
+        return answer(query, label + " in " + parsed.month() + ": " + money(total) + ", versus " + money(previous)
+                + " in " + parsed.comparison() + ".", label, income ? null : total, selected, facts, null);
     }
 
     private static BigDecimal orZero(BigDecimal value) {
@@ -250,7 +315,7 @@ public class AiServiceImpl implements AiService {
     }
 
     private AiQueryResponse answer(String query, String message, String category, BigDecimal total, List<Expense> expenses, List<String> insights, String action) {
-        AiQueryResponse response = new AiQueryResponse(query, message, category, total.doubleValue(),
+        AiQueryResponse response = new AiQueryResponse(query, message, category, total == null ? null : total.doubleValue(),
                 expenses.stream().sorted(Comparator.comparing(Expense::getExpenseDate).reversed()).limit(10).map(this::mapToResponse).toList());
         response.setInsights(insights);
         response.setSuggestedAction(action);
@@ -265,10 +330,10 @@ public class AiServiceImpl implements AiService {
 
         LocalDate now = LocalDate.now();
         LocalDate currStart = now.withDayOfMonth(1);
-        LocalDate currEnd = now.withDayOfMonth(now.lengthOfMonth());
+        LocalDate currEnd = now;
 
         LocalDate prevStart = currStart.minusMonths(1);
-        LocalDate prevEnd = currStart.minusDays(1);
+        LocalDate prevEnd = prevStart.withDayOfMonth(Math.min(now.getDayOfMonth(), prevStart.lengthOfMonth()));
 
         BigDecimal currTotal = expenseRepository.sumTotalByUserAndExpenseDateBetween(user, currStart, currEnd);
         if (currTotal == null) currTotal = BigDecimal.ZERO;
@@ -281,11 +346,13 @@ public class AiServiceImpl implements AiService {
             overallGrowth = currTotal.subtract(prevTotal).divide(prevTotal, 4, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100)).doubleValue();
         }
 
-        String execSummary = String.format("Your total spending for this month is ₹%.2f. Overall expenses changed by %.1f%% compared to last month.", currTotal, overallGrowth);
+        String execSummary = "Your recorded spending this month is " + money(currTotal) + ". " +
+                (prevTotal.signum() > 0 ? String.format(Locale.ROOT, "Change against the comparable prior period is %.1f%%.", overallGrowth)
+                        : "Percent change unavailable for a zero prior total.");
 
         List<String> keyInsights = new ArrayList<>();
-        keyInsights.add(String.format("Current month total: ₹%.2f", currTotal));
-        keyInsights.add(String.format("Previous month total: ₹%.2f", prevTotal));
+        keyInsights.add(String.format("Current month total: %.2f", currTotal));
+        keyInsights.add(String.format("Previous month total: %.2f", prevTotal));
 
         // Category breakdown comparisons
         List<Object[]> currCatSummary = expenseRepository.findCategoryExpensesSummary(user, currStart, currEnd);
@@ -308,7 +375,7 @@ public class AiServiceImpl implements AiService {
             if (prevVal.compareTo(BigDecimal.ZERO) > 0) {
                 double pct = currVal.subtract(prevVal).divide(prevVal, 4, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100)).doubleValue();
                 if (pct > 20.0) {
-                    budgetAlerts.add(String.format("You spent %.1f%% more on %s compared to last month (₹%.2f vs ₹%.2f).", pct, cat, currVal, prevVal));
+                    budgetAlerts.add(String.format("You spent %.1f%% more on %s compared to last month (%.2f vs %.2f).", pct, cat, currVal, prevVal));
                     recommendations.add(String.format("Consider reviewing discretionary purchases in %s.", cat));
                 } else if (pct < -10.0) {
                     keyInsights.add(String.format("%s spending decreased by %.1f%%.", cat, Math.abs(pct)));
@@ -339,7 +406,7 @@ public class AiServiceImpl implements AiService {
 
         LocalDate now = LocalDate.now();
         LocalDate currStart = now.withDayOfMonth(1);
-        LocalDate currEnd = now.withDayOfMonth(now.lengthOfMonth());
+        LocalDate currEnd = now;
 
         List<Object[]> catSummary = expenseRepository.findCategoryExpensesSummary(user, currStart, currEnd);
         List<AiBudgetSuggestionResponse.SuggestionItem> suggestions = new ArrayList<>();
@@ -350,7 +417,7 @@ public class AiServiceImpl implements AiService {
             BigDecimal currentSpending = (BigDecimal) row[1];
 
             // Recommend a 15% reduction on high-spending categories (Food, Entertainment, Shopping)
-            if (Set.of("Food", "Entertainment", "Shopping").contains(cat)) {
+            if (Set.of("food", "food dining", "entertainment", "shopping").contains(CopilotQuery.normalize(cat))) {
                 BigDecimal suggestedLimit = currentSpending.multiply(BigDecimal.valueOf(0.85)).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal potentialSavings = currentSpending.subtract(suggestedLimit);
                 totalPotentialSavings = totalPotentialSavings.add(potentialSavings);
@@ -360,7 +427,7 @@ public class AiServiceImpl implements AiService {
                         currentSpending,
                         suggestedLimit,
                         potentialSavings,
-                        String.format("Reduce %s spending by ₹%.2f to achieve your monthly savings target.", cat, potentialSavings)
+                        String.format("Reduce %s spending by %.2f in an illustrative 15%% reduction scenario.", cat, potentialSavings)
                 ));
             }
         }

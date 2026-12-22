@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Sparkles, Send, X, Bot, Lightbulb, Zap } from 'lucide-react';
 import { request } from '../../services/api';
+import { GeminiAction, CopilotDetails } from './GeminiTools';
+import { localQuestion } from '../../lib/copilot';
 import type { AiQueryResult } from '../../types';
 
 interface AiCopilotDrawerProps {
@@ -9,7 +11,7 @@ interface AiCopilotDrawerProps {
 }
 
 export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClose }) => {
-  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; insights?: string[]; suggestedAction?: string }>>([
+  const [messages, setMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string; insights?: string[]; suggestedAction?: string; result?: AiQueryResult }>>([
     {
       role: 'assistant',
       text: 'Ask about your recorded expenses, income or budgets. Answers use local calculations, not a general-purpose AI model.',
@@ -28,8 +30,10 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
     'Summarize my monthly expenses'
   ];
 
-  const handleSend = async (queryText?: string) => {
-    const q = queryText || input.trim();
+  const handleSend = async (queryText?: string, useGemini = false) => {
+    const typed = queryText || input.trim();
+    const previous = [...messages].reverse().find(m => m.result?.mode === 'RULE_BASED' || m.result?.mode === 'LOCAL_FALLBACK');
+    const q = useGemini || queryText ? typed : localQuestion(typed, previous?.result?.query);
     if (!q || loading) return;
 
     setMessages(prev => [...prev, { role: 'user', text: q }]);
@@ -39,13 +43,14 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
     try {
       const res = await request<AiQueryResult>('/ai/query', {
         method: 'POST',
-        body: JSON.stringify({ query: q }),
+        body: JSON.stringify({ query: q, useGemini }),
       });
 
       setMessages(prev => [
         ...prev,
         {
           role: 'assistant',
+          result: res,
           text: res.answer || 'No spending insight was returned. Please try another question.',
           insights: res.insights ?? [],
           suggestedAction: res.suggestedAction ?? undefined,
@@ -116,6 +121,7 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
                 }`}>
                   <p className="leading-relaxed">{m.text}</p>
 
+                  {m.result && <CopilotDetails result={m.result} disabled={loading} onCalculate={q => handleSend(q)} />}
                   {m.insights && m.insights.length > 0 && (
                     <div className="pt-2 border-t border-white/10 space-y-1.5">
                       <p className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1">
@@ -157,6 +163,7 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
 
           {/* Input Footer */}
           <div className="p-4 border-t border-white/10 bg-[#09090B]">
+            <GeminiAction disabled={!input.trim() || loading} onAsk={() => handleSend(undefined, true)} />
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -168,6 +175,7 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({ isOpen, onClos
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
+                maxLength={500}
                 placeholder="Ask about recorded spending..."
                 className="flex-1 bg-transparent text-xs text-white placeholder-zinc-500 focus:outline-none"
               />

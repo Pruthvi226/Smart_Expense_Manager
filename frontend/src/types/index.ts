@@ -82,9 +82,10 @@ export interface AiQueryResult {
   query: string;
   answer: string;
   insights?: string[];
-  mode?: 'RULE_BASED';
+  mode?: 'RULE_BASED' | 'GEMINI_PREVIEW' | 'LOCAL_FALLBACK';
+  proposedQuery?: string;
   category?: string | null;
-  totalSpent?: number;
+  totalSpent?: number | null;
   matchingExpenses?: Expense[];
   suggestedAction?: string | null;
   predictedNextMonthExpense?: number | null;

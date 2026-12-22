@@ -226,16 +226,9 @@ function getMockFallback<T>(path: string): T {
 
   if (path.includes('/ai/query')) {
     return {
-      query: 'Financial Insights Summary',
-      answer:
-        'Your current spending velocity is 14% lower than last month. Food and dining accounts for your highest discretionary budget strain.',
-      insights: [
-        'Recurring subscriptions total $148/mo across 6 active services.',
-        'Weekend dining out peaks on Friday nights with average $92 spend.',
-        'High budget discipline maintained in Housing & Utilities.',
-      ],
-      suggestedAction: 'Set a weekly $150 dining out threshold alert',
-      predictedNextMonthExpense: 4650.0,
+      query: '',
+      answer: 'Demo mode has no connected ledger. Sign in outside the demo to calculate answers from your recorded transactions.',
+      insights: [],
     } as unknown as T;
   }
 
