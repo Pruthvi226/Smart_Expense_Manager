@@ -162,12 +162,15 @@ export async function request<T>(path: string, options: RequestInit = {}, isRetr
       throw new ApiError(message, response.status);
     }
 
-    if (response.status === 204) {
+    if (response.status === 204 || response.status === 205) {
       return undefined as T;
     }
 
-    const payload = await response.json();
-    return (payload.data !== undefined ? payload.data : payload) as T;
+    // Planning writes return 201 Created without a JSON body.
+    const raw = await response.text();
+    if (response.status === 201 && !raw.trim()) return undefined as T;
+    const payload = JSON.parse(raw);
+    return (payload?.data !== undefined ? payload.data : payload) as T;
 }
 
 function getMockFallback<T>(path: string): T {
