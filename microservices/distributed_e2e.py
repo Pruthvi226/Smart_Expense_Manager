@@ -109,6 +109,26 @@ assert len(api("GET","/api/v1/planning/transfers",token=a)[1])==1
 # Existing grounded Copilot route still operates on ledger-owned data.
 answer=api("POST","/api/v1/ai/query",{"query":"How much did I spend this month?"},a)[1]
 assert "5500" in answer["answer"],answer["answer"]
+# Use the installed interpreter with a mocked Google transport. The actual authenticated
+# API then calculates the preview for two different accounts on the running Java ledger.
+probe = """
+import asyncio, httpx, json
+from gemini_copilot import Gemini
+def provider(req):
+    plan = dict(intent="spending", scope="category", subject="food", period="current")
+    return httpx.Response(200, json={"candidates":[{"finishReason":"STOP",
+        "content":{"parts":[{"text":json.dumps(plan)}]}}]})
+print(asyncio.run(Gemini(httpx.MockTransport(provider)).interpret("What went toward food this month?")))
+"""
+preview = compose("exec", "-T", "-e", "GEMINI_API_KEY=synthetic-key", "gateway",
+                  "python", "-c", probe, capture=True).stdout.strip()
+assert preview == "How much did I spend on food this month?"
+for owner, expected in ((a,5500), (b,0)):
+    result = api("POST", "/api/v1/ai/query", {"query": preview, "useGemini": False}, owner)[1]
+    assert result["mode"] == "RULE_BASED" and result["totalSpent"] == expected
+    assert len(result["matchingExpenses"]) == (1 if expected else 0)
+assert "No matching purchases" in api("POST", "/api/v1/ai/query", {"query":"How much did I spend at Zomato?"}, a)[1]["answer"]
+print("PASS: simulated Gemini interpretation, authenticated ledger totals and cross-user isolation")
 archive=api("GET","/api/v1/users/export",token=a)[1]
 assert len(archive["expenses"])==1 and len(archive["accounts"])==2
 assert any(n["type"]=="LARGE_EXPENSE" for n in archive["notifications"])

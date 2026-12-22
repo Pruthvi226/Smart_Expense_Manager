@@ -381,9 +381,9 @@ export const AiCopilotPage: React.FC = () => {
   const grouped = groupConversations(filteredConvos);
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] -mt-4 -mx-8 animate-fade-in overflow-hidden">
+    <div className="flex h-[calc(100dvh-5rem)] -mt-4 -mx-4 sm:-mx-6 lg:-mx-8 animate-fade-in overflow-hidden">
       {/* ── Left Conversation Sidebar ──────────────────────────────────────── */}
-      <aside className="w-64 shrink-0 bg-[#0C0C0E] border-r border-white/8 flex flex-col">
+      <aside className="w-64 shrink-0 bg-[#0C0C0E] border-r border-white/8 hidden md:flex flex-col">
         {/* Sidebar header */}
         <div className="p-4 border-b border-white/8 space-y-3">
           <div className="flex items-center justify-between">
@@ -448,17 +448,22 @@ export const AiCopilotPage: React.FC = () => {
       {/* ── Main Chat Panel ───────────────────────────────────────────────── */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Chat Header */}
-        <div className="h-14 px-6 border-b border-white/8 flex items-center justify-between bg-[#09090B]/80 backdrop-blur-xl shrink-0">
+        <div className="h-14 px-3 sm:px-6 border-b border-white/8 flex items-center justify-between bg-[#09090B]/80 backdrop-blur-xl shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shadow-[0_0_12px_rgba(6,182,212,0.3)]">
               <Sparkles size={16} className="animate-pulse" />
             </div>
             <div>
-              <h1 className="text-sm font-bold text-white">{activeConv?.title || 'AI Copilot'}</h1>
+              <h1 className="text-sm font-bold text-white truncate max-w-[40vw]">{activeConv?.title || 'AI Copilot'}</h1>
               <p className="text-[10px] text-zinc-400">Recorded financial analytics · {activeConv?.messages.length || 0} messages</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              title="New conversation"
+              onClick={newConversation}
+              className="md:hidden rounded-lg p-2 text-cyan-300 border border-white/10"
+            ><Plus size={15} /></button>
             <button
               onClick={exportConversation}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white text-[11px] font-medium border border-white/8 transition-all"
@@ -498,7 +503,7 @@ export const AiCopilotPage: React.FC = () => {
         )}
 
         {/* ── Messages Stream ────────────────────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+        <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-6">
           {activeConv?.messages.map((msg) => (
             <div key={msg.id} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {/* Assistant Avatar */}
@@ -508,7 +513,7 @@ export const AiCopilotPage: React.FC = () => {
                 </div>
               )}
 
-              <div className={`max-w-[75%] space-y-2 ${msg.role === 'user' ? 'items-end' : 'items-start'} flex flex-col`}>
+              <div className={`max-w-[83%] sm:max-w-[75%] break-words min-w-0 space-y-2 ${msg.role === 'user' ? 'items-end' : 'items-start'} flex flex-col`}>
                 {/* Bubble */}
                 <div
                   className={`relative rounded-2xl px-4 py-3 text-xs group ${
@@ -604,7 +609,7 @@ export const AiCopilotPage: React.FC = () => {
         )}
 
         {/* ── Input Area ─────────────────────────────────────────────────── */}
-        <div className="px-6 pb-6 pt-2 shrink-0">
+        <div className="px-3 sm:px-6 pb-4 pt-2 shrink-0">
           <GeminiAction disabled={!input.trim() || isGenerating} onAsk={() => sendMessage(undefined, true)} />
           <div className="relative flex items-end gap-3 bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 focus-within:border-indigo-500/50 transition-all shadow-2xl">
             <div className="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 mb-0.5">
@@ -631,6 +636,7 @@ export const AiCopilotPage: React.FC = () => {
                 </button>
               ) : (
                 <button
+                  aria-label="Send locally"
                   onClick={() => sendMessage()}
                   disabled={!input.trim()}
                   className="p-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-lg"

@@ -135,3 +135,21 @@ class Gemini:
         if len(parts) != 1 or "text" not in parts[0]:
             return None
         return render(question, json.loads(parts[0]["text"]))
+
+
+async def smoke_test():
+    """Explicit operator check. Sends one fixed synthetic question and no application data."""
+    client = Gemini()
+    if not client.enabled:
+        raise SystemExit("Gemini is disabled. Set GEMINI_API_KEY and a valid GEMINI_MODEL on the gateway.")
+    question = "How much did I spend at Metro in the last 7 days?"
+    if await client.interpret(question) != question:
+        raise SystemExit("Gemini did not produce the expected preview. Check model access, egress, key and quota.")
+    print("PASS: Gemini produced a validated synthetic merchant and period preview.")
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] != ["--smoke-test"]:
+        raise SystemExit("Use --smoke-test to send a synthetic query to Google.")
+    asyncio.run(smoke_test())

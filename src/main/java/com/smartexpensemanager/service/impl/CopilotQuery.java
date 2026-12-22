@@ -61,18 +61,18 @@ public final class CopilotQuery {
         if (named.size() > 2 || explicitYear != null && named.isEmpty()) unsupported = true;
 
         Intent intent;
-        if (any(text, "forecast", "predict", "projection") || (contains(text, "next month") && any(text, "spending", "expenses", "expense", "spend"))) intent = Intent.FORECAST;
+        if (any(text, "forecast", "predict", "projection", "estimate", "project") || (contains(text, "next month") && any(text, "spending", "expenses", "expense", "spend"))) intent = Intent.FORECAST;
         else if (any(text, "compare", "versus", "vs", "trend", "change", "changed", "more than")) intent = Intent.COMPARE;
         else if (any(text, "explain statistics", "overview", "financial summary", "explain my statistics")) intent = Intent.OVERVIEW;
         else if (any(text, "budget", "budgets", "reduce", "cut", "optimization", "optimize")) intent = Intent.BUDGET;
         else if (any(text, "largest", "biggest", "highest", "top") && any(text, "category", "categories")) intent = Intent.LARGEST_CATEGORY;
         else if (any(text, "largest", "biggest", "highest")) intent = Intent.LARGEST_EXPENSE;
         else if (any(text, "savings", "saved", "save", "cash flow", "cashflow", "net income", "balance")) intent = Intent.CASHFLOW;
-        else if (any(text, "income", "earn", "earned", "salary")) intent = Intent.INCOME;
+        else if (any(text, "income", "earn", "earned", "salary", "earnings")) intent = Intent.INCOME;
         else if (any(text, "spend", "spent", "spending", "expense", "expenses", "summary", "summarize", "transactions")) intent = Intent.SUMMARY;
         else if (any(text, "help", "hello", "hi", "what can you do")) intent = Intent.HELP;
         else intent = Intent.UNSUPPORTED;
-        if (any(text, "balance", "balances", "account number", "send money", "transfer", "delete", "remove", "pay", "invest", "what if"))
+        if (any(text, "balance", "balances", "account number", "send money", "transfer", "delete", "remove", "pay", "invest", "what if", "refund", "withdraw", "deposit", "cancel"))
             intent = Intent.UNSUPPORTED;
         if (intent == Intent.COMPARE && named.isEmpty() && prior &&
                 any(text, "to last month", "with last month", "vs last month", "versus last month", "this month", "with previous month"))
@@ -88,30 +88,36 @@ public final class CopilotQuery {
         Matcher date = DATE.matcher(text);
         Matcher days = DAYS.matcher(text);
         boolean daily = false;
-        if (date.find()) {
+        boolean exactDay = date.find();
+        boolean rolling = days.find();
+        boolean todayOnly = contains(text, "today");
+        boolean yesterdayOnly = contains(text, "yesterday");
+        if (exactDay) {
             int day = Integer.parseInt(date.group(1));
             if (day < 1 || day > month.lengthOfMonth() || date.find()) unsupported = true;
             else start = end = month.atDay(day);
             daily = true;
-        } else if (days.find()) {
+        } else if (rolling) {
             int count = Integer.parseInt(days.group(1));
             if (count < 1 || count > 366 || days.find()) unsupported = true;
             else start = today.minusDays(count - 1L);
             daily = true;
-        } else if (any(text, "yesterday", "today")) {
-            start = end = contains(text, "yesterday") ? today.minusDays(1) : today;
+        } else if (todayOnly || yesterdayOnly) {
+            start = end = yesterdayOnly ? today.minusDays(1) : today;
             daily = true;
         }
         String residue = DAYS.matcher(DATE.matcher(text).replaceAll(" ")).replaceAll(" ");
-        if (any(residue, "week", "weeks", "quarter", "year", "years", "weekend", "weekends", "months", "days", "ytd", "since", "between")
-                || residue.replaceAll("\\b(?:19\\d{2}|20\\d{2}|2100)\\b"," ").matches(".*\\b[0-9]+\\b.*")
-                || (daily && (prior || contains(text,"this month") || (named.size()>0 && !DATE.matcher(text).find())
-                    || any(text, "today", "yesterday") && (DAYS.matcher(text).find() || DATE.matcher(text).find())
-                    || any(text, "today") && any(text, "yesterday")
-                    || intent == Intent.COMPARE || intent == Intent.BUDGET || intent == Intent.FORECAST))
-                || end.isAfter(today) || (intent != Intent.FORECAST && contains(text,"next month"))
-                || (intent == Intent.FORECAST && (!named.isEmpty() || prior || contains(text, "this month"))))
-            unsupported = true;
+        boolean unhandledTime = any(residue, "week", "weeks", "quarter", "year", "years", "weekend", "weekends",
+                "months", "days", "ytd", "since", "between", "tomorrow", "fortnight", "annual", "yearly")
+                || residue.replaceAll("\\b(?:19\\d{2}|20\\d{2}|2100)\\b", " ").matches(".*\\b[0-9]+\\b.*");
+        long dayFilters = java.util.stream.Stream.of(exactDay, rolling, todayOnly, yesterdayOnly).filter(Boolean::booleanValue).count();
+        boolean conflictingDates = dayFilters > 1 || (daily && (prior || contains(text, "this month")
+                || (!named.isEmpty() && !exactDay) || intent == Intent.COMPARE || intent == Intent.BUDGET || intent == Intent.FORECAST))
+                || (intent != Intent.COMPARE && ((prior && contains(text, "this month"))
+                    || (!named.isEmpty() && (prior || contains(text, "this month")))));
+        boolean invalidForecast = intent == Intent.FORECAST
+                ? !named.isEmpty() || prior || contains(text, "this month") : contains(text, "next month");
+        unsupported |= unhandledTime || conflictingDates || end.isAfter(today) || invalidForecast;
         return new Parsed(intent, month, text, unsupported, start, end, comparison, daily);
     }
 
@@ -126,9 +132,11 @@ public final class CopilotQuery {
     }
 
     public static boolean totalForecast(String text) {
-        return text.matches("(?:please |can you |could you )?(?:predict|forecast|estimate|project|what will|what is|how much will) " +
-                "(?:(?:the|for|my|i|total|projected|expected|s|next|month|expenses|expense|spending|spend|be|in|forecast|of) ?)+")
-                && any(text, "expenses", "expense", "spending", "spend");
+        Set<String> allowed = Set.of("please", "can", "could", "you", "predict", "forecast", "projection", "estimate",
+                "project", "what", "will", "is", "how", "much", "the", "for", "my", "i", "total", "projected",
+                "expected", "s", "next", "month", "expenses", "expense", "spending", "spend", "be", "in", "of");
+        return any(text, "expenses", "expense", "spending", "spend")
+                && Arrays.stream(text.split(" ")).allMatch(allowed::contains);
     }
 
     /** Match real category names first, then common aliases. Never use substring matches. */
@@ -152,7 +160,4 @@ public final class CopilotQuery {
         return List.copyOf(matched);
     }
 
-    public static boolean asksForCategory(String text) {
-        return any(text, "spend on", "spent on", "spending on", "expenses on");
-    }
 }
