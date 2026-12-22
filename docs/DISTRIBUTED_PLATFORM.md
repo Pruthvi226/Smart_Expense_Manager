@@ -30,6 +30,8 @@ curl -fsS http://127.0.0.1:3200/actuator/health/readiness
 
 Original UI uses the same API paths. Access port 3200 through an SSH tunnel first. Secrets are local, mode 0600, and excluded by the existing .env.* gitignore. Never reuse production passwords or expose database/internal ports.
 
+For opt-in question interpretation, follow the [Gemini gateway setup and smoke test](GEMINI_COPILOT.md). Leave the key unset to run entirely locally.
+
 ## Test gates
 1. Python service and gateway contract tests: `cd microservices && python -m unittest -v test_services test_gateway`.
 2. Original Java Maven suite; this must pass before promotion.

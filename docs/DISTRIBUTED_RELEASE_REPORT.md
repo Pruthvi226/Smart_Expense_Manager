@@ -1,5 +1,25 @@
 # Smart Expense Manager distributed verification
 
+## Gemini release verification
+
+[Code be64ba9](https://github.com/Pruthvi226/Smart_Expense_Manager/tree/be64ba9c96b23db06e7ae65b91bf2591b8c8fe26) passed both workflows on 22 December 2026. [Gemini setup, privacy and live smoke test](GEMINI_COPILOT.md)
+
+| Check | Passed | Evidence |
+|---|---:|---|
+| Java including MySQL and 153 new Copilot cases | 198 | [Backend](https://github.com/Pruthvi226/Smart_Expense_Manager/actions/runs/51056673851/job/157642175875) |
+| Service and gateway contracts | 23 | [Distributed](https://github.com/Pruthvi226/Smart_Expense_Manager/actions/runs/51056673826/job/157642175005) |
+| Migration preflight | 3 | Same distributed job |
+| Workload and telemetry tests | 9 | Same distributed job |
+| Frontend unit | 13 | [Frontend](https://github.com/Pruthvi226/Smart_Expense_Manager/actions/runs/51056673851/job/157642175930) |
+| Browser checks on desktop and mobile | 6 | Same frontend job |
+| Total | 252 | Repeated Maven execution counted once |
+
+The new local financial regression suite exercises ten task templates across fifteen calendar months and three boundary tests. The browser scenarios simulate the HTTP responses. Docker verification passes a simulated Gemini interpretation through the authenticated Java ledger for two isolated accounts, checks local fallback without a key, and rehearses migration on synthetic records. The distributed workflow builds the seven-container stack. The separate main-branch image job is excluded on this feature branch.
+
+The latest paced workload completed 600 authenticated reads with zero errors at 4.997 reads per second. The median was 26.721 ms, p95 was 60.551 ms and p99 was 74.161 ms. These are expenses, dashboard, analytics and accounts timings. No live Google model was called. Provider accuracy, cost and latency require a separate evaluation with a configured key. No AWS cutover was performed.
+
+## Earlier baseline
+
 Measured on 22 December 2026. [Source under test](https://github.com/Pruthvi226/Smart_Expense_Manager/tree/63ee2905e37b1dd8838dcdb3ecc590d303fbfaa6) · [Distributed CI](https://github.com/Pruthvi226/Smart_Expense_Manager/actions/runs/51048585550) · [Frontend and backend CI](https://github.com/Pruthvi226/Smart_Expense_Manager/actions/runs/51048585564) · [Measurement data](distributed-ci-results.json)
 
 ## Decision

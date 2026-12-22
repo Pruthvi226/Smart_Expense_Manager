@@ -1,6 +1,8 @@
 # Local Copilot and existing EC2 deployment
 
-The Copilot query endpoint now calculates recorded expenses, largest transaction/category, income, net cash flow, budget limits, comparable monthly totals and a clearly labeled three-completed-month mean forecast. It does not make paid external API calls or send financial records to a third party. Unsupported questions and insufficient history receive explicit explanations. Query interpretation is rule-based (not a general-purpose LLM); no persistent conversation memory, arbitrary date ranges or category forecasting is promised. Amounts use the workspace's recorded currency units.
+This page describes the original AWS monolith. The [distributed gateway](../GEMINI_COPILOT.md) separately supports opt-in Gemini interpretation.
+
+The local Copilot query endpoint calculates recorded expenses, largest transaction/category, income, net cash flow, budget limits, comparable monthly totals and a clearly labeled three-completed-month mean forecast. It does not make paid external API calls or send financial records to a third party. Unsupported questions and insufficient history receive explicit explanations. Query interpretation is rule-based (not a general-purpose LLM); no persistent conversation memory, arbitrary date ranges or category forecasting is promised. Amounts use the workspace's recorded currency units.
 
 The existing lightweight Docker profile (`prod,cloud-free`) works without Redis or Kafka. No schema changes are included in this release. Use an authenticated test account and avoid entering actual financial records into public demos.
 

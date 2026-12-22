@@ -4,6 +4,10 @@ A React/TypeScript expense workspace with a Spring Boot REST API, MySQL persiste
 
 Implemented features include registration and login, token refresh, emailed password recovery, expense/income CRUD, monthly category budgets, dashboards, reports, CSV exports, local financial insights, and persisted notifications. Demo mode is isolated from the live API.
 
+## Financial Copilot
+
+[Enable and test optional Gemini interpretation](docs/GEMINI_COPILOT.md) on the distributed gateway. Regular questions stay local. Gemini receives only an explicitly submitted question, and users review its proposed filters before the Java ledger calculates an answer. Try **Explain statistics**, **How much did I spend at Metro in the last 7 days?** or **Compare my income with last month**.
+
 ## Run locally
 
 Use this directory as the project root. Requirements: Java 21 or newer, Maven, Node.js 22, npm.
