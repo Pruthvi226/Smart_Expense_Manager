@@ -127,3 +127,36 @@ test('AI inline formatting renders HTML payloads as text', async () => {
   assert.ok(html.includes('&lt;img'));
   assert.equal(html.includes('<img'), false);
 });
+
+test('empty 201 planning responses complete without a second write', async () => {
+  setup();
+  const api = await loadModule('../src/services/api.ts');
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push(url);
+    assert.ok(options.headers.get('Idempotency-Key'));
+    return new Response(null, { status: 201 });
+  };
+  for (const path of ['accounts', 'transfers', 'goals', 'goals/1/contributions', 'recurring']) {
+    assert.equal(await api.request('/planning/' + path, { method: 'POST', body: '{}' }), undefined);
+  }
+  assert.equal(calls.length, 5);
+});
+
+test('201 JSON still unwraps data and malformed responses still fail', async () => {
+  setup();
+  const api = await loadModule('../src/services/api.ts');
+  globalThis.fetch = async () => Response.json({ data: { id: 17 } }, { status: 201 });
+  assert.deepEqual(await api.request('/expenses', { method: 'POST' }), { id: 17 });
+  globalThis.fetch = async () => new Response('<html>', { status: 201 });
+  await assert.rejects(api.request('/expenses', { method: 'POST' }), SyntaxError);
+});
+
+test('budget status follows the warning and overspend thresholds', async () => {
+  const { budgetStatus } = await loadModule('../src/components/ui/budgetStatus.ts');
+  assert.equal(budgetStatus(0, 0), 'healthy');
+  assert.equal(budgetStatus(79, 100), 'healthy');
+  assert.equal(budgetStatus(80, 100), 'warning');
+  assert.equal(budgetStatus(100, 100), 'warning');
+  assert.equal(budgetStatus(101, 100), 'exceeded');
+});
