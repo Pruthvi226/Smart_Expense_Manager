@@ -1,0 +1,569 @@
+{
+  "scope": "Authenticated read workload on GitHub Actions with synthetic users. All timings in milliseconds unless otherwise specified. No peak capacity, production or AWS claims.",
+  "runs": [
+    {
+      "run": 51047758781,
+      "artifact_id": 17541868545,
+      "resources": {
+        "samples": 20,
+        "series": [
+          {
+            "elapsed_s": 2.43,
+            "total_memory_mib": 1517.69,
+            "combined_cpu_percent": 310.67,
+            "pending_outbox_rows": 4
+          },
+          {
+            "elapsed_s": 8.74,
+            "total_memory_mib": 1532.42,
+            "combined_cpu_percent": 22.63,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 15.01,
+            "total_memory_mib": 1537.09,
+            "combined_cpu_percent": 28.01,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 21.29,
+            "total_memory_mib": 1551.13,
+            "combined_cpu_percent": 39.82,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 27.59,
+            "total_memory_mib": 1544,
+            "combined_cpu_percent": 48.84,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 33.83,
+            "total_memory_mib": 1547.48,
+            "combined_cpu_percent": 32.17,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 40.08,
+            "total_memory_mib": 1549.47,
+            "combined_cpu_percent": 18.92,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 46.34,
+            "total_memory_mib": 1552.76,
+            "combined_cpu_percent": 16.63,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 52.63,
+            "total_memory_mib": 1554.52,
+            "combined_cpu_percent": 17.83,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 58.89,
+            "total_memory_mib": 1569.48,
+            "combined_cpu_percent": 78.08,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 65.13,
+            "total_memory_mib": 1557.75,
+            "combined_cpu_percent": 33.21,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 71.38,
+            "total_memory_mib": 1557.93,
+            "combined_cpu_percent": 15.82,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 77.67,
+            "total_memory_mib": 1560.67,
+            "combined_cpu_percent": 17.75,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 83.92,
+            "total_memory_mib": 1562.4,
+            "combined_cpu_percent": 63.78,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 90.16,
+            "total_memory_mib": 1563.66,
+            "combined_cpu_percent": 46.47,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 96.41,
+            "total_memory_mib": 1563.1,
+            "combined_cpu_percent": 83.82,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 102.7,
+            "total_memory_mib": 1565.96,
+            "combined_cpu_percent": 17.38,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 108.94,
+            "total_memory_mib": 1565.82,
+            "combined_cpu_percent": 16.76,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 115.23,
+            "total_memory_mib": 1566.66,
+            "combined_cpu_percent": 16.53,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 121.48,
+            "total_memory_mib": 1566.22,
+            "combined_cpu_percent": 50.17,
+            "pending_outbox_rows": 0
+          }
+        ],
+        "min_mib": 1517.69,
+        "max_mib": 1569.48,
+        "mean_mib": 1554.31,
+        "cleanup_wait_s": 0.914
+      },
+      "job": 157611795863,
+      "commit": "1ce4c89f04ab5dc5768b3f23e48034f30e076ec6",
+      "source": "https://github.com/Pruthvi226/Smart_Expense_Manager/actions/runs/51047758781/job/157611795863",
+      "run_passed": true,
+      "timestamp_utc": "2026-12-22T11:43:15.914750+00:00",
+      "users": 5,
+      "requested_seconds": 120,
+      "elapsed_workload_seconds": 120.068,
+      "overall": {
+        "errors": 0,
+        "latency_ms": {
+          "p50": 33.546,
+          "p95": 77.745,
+          "p99": 95.502
+        },
+        "requests": 600,
+        "successful": 600
+      },
+      "routes": {
+        "/api/v1/analytics?months=1": {
+          "errors": 0,
+          "latency_ms": {
+            "p50": 32.986,
+            "p95": 70.752,
+            "p99": 85.71
+          },
+          "requests": 150,
+          "successful": 150
+        },
+        "/api/v1/dashboard/summary": {
+          "errors": 0,
+          "latency_ms": {
+            "p50": 29.909,
+            "p95": 77.745,
+            "p99": 95.717
+          },
+          "requests": 150,
+          "successful": 150
+        },
+        "/api/v1/expenses?size=20": {
+          "errors": 0,
+          "latency_ms": {
+            "p50": 36.764,
+            "p95": 85.242,
+            "p99": 101.314
+          },
+          "requests": 150,
+          "successful": 150
+        },
+        "/api/v1/planning/accounts": {
+          "errors": 0,
+          "latency_ms": {
+            "p50": 35.337,
+            "p95": 75.224,
+            "p99": 90.164
+          },
+          "requests": 150,
+          "successful": 150
+        }
+      },
+      "error_rate": 0,
+      "successful_requests_per_second": 4.997,
+      "latency_definition": "Successful GETs only, nearest rank, client wall time, fresh connections, one warm-up per user and route",
+      "sampled_peaks": {
+        "identity": {
+          "cpu_percent": 75.5,
+          "memory_mib": 343.3
+        },
+        "ledger": {
+          "cpu_percent": 219.77,
+          "memory_mib": 353.3
+        },
+        "identity-db": {
+          "cpu_percent": 4.39,
+          "memory_mib": 383.6,
+          "connections_including_probe": 4,
+          "pending_events": 4
+        },
+        "ledger-db": {
+          "cpu_percent": 6.04,
+          "memory_mib": 383.7,
+          "connections_including_probe": 4,
+          "pending_events": 0
+        },
+        "notifications": {
+          "cpu_percent": 32.86,
+          "memory_mib": 34.2
+        },
+        "analytics": {
+          "cpu_percent": 34.24,
+          "memory_mib": 44.88
+        },
+        "gateway": {
+          "cpu_percent": 32.9,
+          "memory_mib": 46.46
+        }
+      },
+      "access_revoked": 5,
+      "erasure_verified": true,
+      "workflow_steps": [
+        {
+          "step": "Java verification",
+          "seconds": 50
+        },
+        {
+          "step": "Independent service tests",
+          "seconds": 7
+        },
+        {
+          "step": "Migration preflight regression tests",
+          "seconds": 1
+        },
+        {
+          "step": "Workload and telemetry regression tests",
+          "seconds": 0
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml config --quiet",
+          "seconds": 1
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml build identity",
+          "seconds": 40
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml build ledger",
+          "seconds": 1
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml build gateway analytics notifications",
+          "seconds": 7
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml up -d --wait --wait-timeout 300",
+          "seconds": 44
+        },
+        {
+          "step": "Authenticated read workload, resource sampling and downstream deletion",
+          "seconds": 127
+        },
+        {
+          "step": "Run python microservices/distributed_e2e.py",
+          "seconds": 37
+        },
+        {
+          "step": "Offline synthetic snapshot migration rehearsal",
+          "seconds": 114
+        }
+      ]
+    },
+    {
+      "run": 51048585550,
+      "artifact_id": 17542532807,
+      "resources": {
+        "samples": 20,
+        "series": [
+          {
+            "elapsed_s": 2.42,
+            "total_memory_mib": 1517.96,
+            "combined_cpu_percent": 224.15,
+            "pending_outbox_rows": 5
+          },
+          {
+            "elapsed_s": 8.66,
+            "total_memory_mib": 1534.83,
+            "combined_cpu_percent": 23.63,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 14.92,
+            "total_memory_mib": 1539.59,
+            "combined_cpu_percent": 27.51,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 21.21,
+            "total_memory_mib": 1552.49,
+            "combined_cpu_percent": 32.74,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 27.51,
+            "total_memory_mib": 1544.54,
+            "combined_cpu_percent": 94.62,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 33.75,
+            "total_memory_mib": 1549.39,
+            "combined_cpu_percent": 32.59,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 40,
+            "total_memory_mib": 1551.44,
+            "combined_cpu_percent": 18.55,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 46.23,
+            "total_memory_mib": 1554.1,
+            "combined_cpu_percent": 18.46,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 52.52,
+            "total_memory_mib": 1556.01,
+            "combined_cpu_percent": 14.15,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 58.78,
+            "total_memory_mib": 1569.25,
+            "combined_cpu_percent": 122.84,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 65.02,
+            "total_memory_mib": 1569.19,
+            "combined_cpu_percent": 28.73,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 71.27,
+            "total_memory_mib": 1560.96,
+            "combined_cpu_percent": 15.59,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 77.54,
+            "total_memory_mib": 1562.19,
+            "combined_cpu_percent": 23.83,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 83.78,
+            "total_memory_mib": 1563.2,
+            "combined_cpu_percent": 36.33,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 90.03,
+            "total_memory_mib": 1563.65,
+            "combined_cpu_percent": 23.01,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 96.28,
+            "total_memory_mib": 1564.3,
+            "combined_cpu_percent": 88.24,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 102.55,
+            "total_memory_mib": 1567.81,
+            "combined_cpu_percent": 27.4,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 108.81,
+            "total_memory_mib": 1567.78,
+            "combined_cpu_percent": 18.27,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 115.05,
+            "total_memory_mib": 1568.11,
+            "combined_cpu_percent": 18.08,
+            "pending_outbox_rows": 0
+          },
+          {
+            "elapsed_s": 121.29,
+            "total_memory_mib": 1568.36,
+            "combined_cpu_percent": 39.82,
+            "pending_outbox_rows": 0
+          }
+        ],
+        "min_mib": 1517.96,
+        "max_mib": 1569.25,
+        "mean_mib": 1556.26,
+        "cleanup_wait_s": 0.88
+      },
+      "job": 157614623588,
+      "commit": "63ee2905e37b1dd8838dcdb3ecc590d303fbfaa6",
+      "source": "https://github.com/Pruthvi226/Smart_Expense_Manager/actions/runs/51048585550/job/157614623588",
+      "run_passed": true,
+      "timestamp_utc": "2026-12-22T11:47:29.412624+00:00",
+      "users": 5,
+      "requested_seconds": 120,
+      "elapsed_workload_seconds": 120.078,
+      "overall": {
+        "errors": 0,
+        "latency_ms": {
+          "p50": 34.075,
+          "p95": 70.589,
+          "p99": 109.733
+        },
+        "requests": 600,
+        "successful": 600
+      },
+      "routes": {
+        "/api/v1/analytics?months=1": {
+          "errors": 0,
+          "latency_ms": {
+            "p50": 34.038,
+            "p95": 82.361,
+            "p99": 109.113
+          },
+          "requests": 150,
+          "successful": 150
+        },
+        "/api/v1/dashboard/summary": {
+          "errors": 0,
+          "latency_ms": {
+            "p50": 34.137,
+            "p95": 68.429,
+            "p99": 105.036
+          },
+          "requests": 150,
+          "successful": 150
+        },
+        "/api/v1/expenses?size=20": {
+          "errors": 0,
+          "latency_ms": {
+            "p50": 33.778,
+            "p95": 79.412,
+            "p99": 115.1
+          },
+          "requests": 150,
+          "successful": 150
+        },
+        "/api/v1/planning/accounts": {
+          "errors": 0,
+          "latency_ms": {
+            "p50": 34.557,
+            "p95": 70.047,
+            "p99": 112.755
+          },
+          "requests": 150,
+          "successful": 150
+        }
+      },
+      "error_rate": 0,
+      "successful_requests_per_second": 4.997,
+      "latency_definition": "Successful GETs only, nearest rank, client wall time, fresh connections, one warm-up per user and route",
+      "sampled_peaks": {
+        "identity": {
+          "cpu_percent": 94.87,
+          "memory_mib": 351.1
+        },
+        "ledger": {
+          "cpu_percent": 111.32,
+          "memory_mib": 347.2
+        },
+        "identity-db": {
+          "cpu_percent": 5.19,
+          "memory_mib": 383.8,
+          "connections_including_probe": 4,
+          "pending_events": 5
+        },
+        "ledger-db": {
+          "cpu_percent": 7.42,
+          "memory_mib": 383.9,
+          "connections_including_probe": 4,
+          "pending_events": 0
+        },
+        "notifications": {
+          "cpu_percent": 27.1,
+          "memory_mib": 44.34
+        },
+        "analytics": {
+          "cpu_percent": 35.41,
+          "memory_mib": 33.69
+        },
+        "gateway": {
+          "cpu_percent": 30.87,
+          "memory_mib": 45.72
+        }
+      },
+      "access_revoked": 5,
+      "erasure_verified": true,
+      "workflow_steps": [
+        {
+          "step": "Java verification",
+          "seconds": 48
+        },
+        {
+          "step": "Independent service tests",
+          "seconds": 5
+        },
+        {
+          "step": "Migration preflight regression tests",
+          "seconds": 0
+        },
+        {
+          "step": "Workload and telemetry regression tests",
+          "seconds": 0
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml config --quiet",
+          "seconds": 1
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml build identity",
+          "seconds": 37
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml build ledger",
+          "seconds": 1
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml build gateway analytics notifications",
+          "seconds": 7
+        },
+        {
+          "step": "Run docker compose -f compose.distributed.yml up -d --wait --wait-timeout 300",
+          "seconds": 43
+        },
+        {
+          "step": "Authenticated read workload, resource sampling and downstream deletion",
+          "seconds": 127
+        },
+        {
+          "step": "Run python microservices/distributed_e2e.py",
+          "seconds": 27
+        },
+        {
+          "step": "Offline synthetic snapshot migration rehearsal",
+          "seconds": 114
+        }
+      ]
+    }
+  ]
+}

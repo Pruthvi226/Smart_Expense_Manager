@@ -1,0 +1,64 @@
+{
+  "scope": "Two standalone internal HTTP services, synthetic data, warmed connections. Excludes gateway, Java, MySQL, TLS and AWS.",
+  "utc": "2026-12-22T11:24:56.678376+00:00",
+  "python": "3.12.16",
+  "versions": {
+    "uvicorn": "0.52.1",
+    "fastapi": "0.141.1",
+    "httpx": "0.28.1",
+    "pydantic": "2.13.4",
+    "psutil": "7.2.2"
+  },
+  "seconds": 90,
+  "clients": 6,
+  "rate_limit_per_client": 3,
+  "elapsed_s": 90.033,
+  "success_per_s": 16.705,
+  "overall": {
+    "attempts": 1504,
+    "errors": 0,
+    "p50_ms": 48.234,
+    "p95_ms": 378.783,
+    "p99_ms": 636.05
+  },
+  "routes": {
+    "analytics": {
+      "attempts": 502,
+      "errors": 0,
+      "p50_ms": 30.46,
+      "p95_ms": 351.989,
+      "p99_ms": 949.195
+    },
+    "event_write": {
+      "attempts": 500,
+      "errors": 0,
+      "p50_ms": 50.595,
+      "p95_ms": 385.586,
+      "p99_ms": 542.398
+    },
+    "inbox_read": {
+      "attempts": 502,
+      "errors": 0,
+      "p50_ms": 54.493,
+      "p95_ms": 361.73,
+      "p99_ms": 578.5
+    }
+  },
+  "processes": {
+    "analytics": {
+      "peak_sampled_rss_mib": 40.63,
+      "mean_cpu_pct_of_one_core": 11.38,
+      "samples": 88
+    },
+    "notifications": {
+      "peak_sampled_rss_mib": 42.97,
+      "mean_cpu_pct_of_one_core": 20.71,
+      "samples": 88
+    }
+  },
+  "clean_restart_to_health_ms": 4585.88,
+  "replays_suppressed": 6,
+  "rows_after_restart_including_warmup": 506,
+  "sqlite_integrity": "ok",
+  "passed": true
+}
