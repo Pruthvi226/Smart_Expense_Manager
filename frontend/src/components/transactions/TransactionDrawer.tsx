@@ -67,6 +67,7 @@ export const TransactionDrawer: React.FC<TransactionDrawerProps> = ({
     if (!editTitle.trim() || !editAmount || parseFloat(editAmount) <= 0) return;
     setSubmitting(true);
     const updates: Partial<Expense> = {
+      version: expense.version,
       title: editTitle.trim(),
       amount: parseFloat(editAmount),
       category: editCategory,
@@ -76,7 +77,8 @@ export const TransactionDrawer: React.FC<TransactionDrawerProps> = ({
       location: editLocation.trim() || undefined,
     };
     try {
-      await request(`/expenses/${expense.id}`, { method: 'PUT', body: JSON.stringify(updates) });
+      const saved = await request<Expense>(`/expenses/${expense.id}`, { method: 'PUT', body: JSON.stringify(updates) });
+      updates.version = isDemoMode() ? expense.version + 1 : saved.version;
     } catch (failure) {
       if (!isDemoMode()) {
         addNotification('Unable to save', failure instanceof Error ? failure.message : 'Please try again.', 'ALERT');

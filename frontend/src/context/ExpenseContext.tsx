@@ -55,7 +55,7 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const updateExpense = useCallback((id: number, updates: Partial<Expense>) => {
     setExpenses((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, ...updates, version: (e.version ?? 0) + 1 } : e)),
+      prev.map((e) => (e.id === id ? { ...e, ...updates, version: updates.version ?? e.version } : e)),
     );
   }, []);
 

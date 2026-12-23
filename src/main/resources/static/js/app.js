@@ -50,7 +50,8 @@
         profile: ["Account", "Profile"]
     };
 
-    document.addEventListener("DOMContentLoaded", function () {
+    document.addEventListener("DOMContentLoaded", async function () {
+        if (page === "app") await tryRefreshToken();
         initThemeToggle();
         if (page === "login") {
             initLogin();
@@ -99,7 +100,10 @@
         return document.getElementById(id);
     }
 
-    var REFRESH_TOKEN_KEY = "sem.refreshToken";
+    var accessToken = null;
+    var SESSION_KEY = "sem.sessionId";
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem("sem.refreshToken");
 
     function generateUUID() {
         if (typeof crypto !== "undefined" && crypto.randomUUID) {
@@ -112,19 +116,17 @@
     }
 
     function getToken() {
-        return sessionStorage.getItem(TOKEN_KEY);
+        return accessToken;
     }
 
-    function getRefreshToken() {
-        return sessionStorage.getItem(REFRESH_TOKEN_KEY);
+    function getSessionId() {
+        return sessionStorage.getItem(SESSION_KEY);
     }
 
     function setSession(authData) {
         if (!authData) return;
-        sessionStorage.setItem(TOKEN_KEY, authData.token || authData.accessToken);
-        if (authData.refreshToken) {
-            sessionStorage.setItem(REFRESH_TOKEN_KEY, authData.refreshToken);
-        }
+        accessToken = authData.token || authData.accessToken;
+        sessionStorage.setItem(SESSION_KEY, authData.sessionId);
         if (authData.user) {
             sessionStorage.setItem(USER_KEY, JSON.stringify({
                 id: authData.user.id,
@@ -141,27 +143,32 @@
     }
 
     function clearSession() {
+        accessToken = null;
         sessionStorage.removeItem(TOKEN_KEY);
-        sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+        sessionStorage.removeItem(SESSION_KEY);
         sessionStorage.removeItem(USER_KEY);
     }
 
-    async function tryRefreshToken() {
-        var refreshTok = getRefreshToken();
+    var refreshing;
+    function tryRefreshToken() {
+        if (!refreshing) refreshing = rotate().finally(function () { refreshing = null; });
+        return refreshing;
+    }
+
+    async function rotate() {
+        var refreshTok = getSessionId();
         if (!refreshTok) return false;
         try {
             var response = await fetch("/api/v1/auth/refresh", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ refreshToken: refreshTok })
+                headers: { "X-Session-Id": refreshTok }
             });
             if (!response.ok) return false;
             var payload = await response.json();
             if (payload && (payload.data || payload.accessToken)) {
                 var newToken = payload.data ? payload.data.accessToken : payload.accessToken;
-                var newRefresh = payload.data ? payload.data.refreshToken : payload.refreshToken;
-                sessionStorage.setItem(TOKEN_KEY, newToken);
-                if (newRefresh) sessionStorage.setItem(REFRESH_TOKEN_KEY, newRefresh);
+                if (getSessionId() !== refreshTok) return false;
+                accessToken = newToken;
                 return true;
             }
         } catch (e) {
@@ -200,11 +207,11 @@
             }
         }
 
-        if ((response.status === 401 || response.status === 403) && getToken()) {
+        if (response.status === 401 && getToken()) {
             if (!isRetry) {
                 var refreshed = await tryRefreshToken();
                 if (refreshed) {
-                    return await api(path, options, true);
+                    return await api(path, Object.assign({}, request, { headers: headers }), true);
                 }
             }
             clearSession();
@@ -393,6 +400,8 @@
         });
 
         get("logoutButton").addEventListener("click", function () {
+            fetch("/api/v1/auth/logout", { method: "POST", keepalive: true,
+                headers: { Authorization: "Bearer " + getToken() } }).catch(function () {});
             clearSession();
             window.location.href = "/login";
         });
@@ -574,7 +583,8 @@
     }
 
     async function loadExpenses() {
-        state.expenses = await api("/api/expenses") || [];
+        var expenses = await api("/api/expenses");
+        state.expenses = expenses.content || expenses;
         renderExpenses();
         renderAllCharts();
     }
@@ -609,6 +619,7 @@
         var method = id ? "PUT" : "POST";
         var path = id ? "/api/expenses/" + id : "/api/expenses";
         await submitData(event.submitter, path, method, {
+            version: id ? Number(get("expenseId").dataset.version) : undefined,
             title: get("expenseTitle").value.trim(),
             amount: rawAmountValue("expenseAmount"),
             category: get("expenseCategory").value.trim(),
@@ -1168,6 +1179,7 @@
             return;
         }
         get("expenseId").value = item.id;
+        get("expenseId").dataset.version = item.version;
         get("expenseTitle").value = item.title || "";
         get("expenseAmount").value = item.amount || "";
         get("expenseCategory").value = item.category || "";

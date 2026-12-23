@@ -36,6 +36,7 @@ spring:
         enabled: false
 
 app:
+  secure-cookie: false
   mail:
     enabled: ${APP_MAIL_ENABLED:false}
   jwtSecret: ${JWT_SECRET:${APP_JWT_SECRET:SmartExpenseManagerDevelopmentJwtSecretKeyChangeMeAtLeast64CharactersLongMustBeVeryLongKey1234567890}}

@@ -13,5 +13,12 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
     Optional<IdempotencyKey> findByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);
 
     @Modifying
+    @org.springframework.data.jpa.repository.Query("""
+        delete from IdempotencyKey k where k.userId = :uid and k.idempotencyKey = :key
+        and k.expiresAt <= :now
+        """)
+    void removeExpired(Long uid, String key, LocalDateTime now);
+
+    @Modifying
     void deleteByExpiresAtBefore(LocalDateTime now);
 }

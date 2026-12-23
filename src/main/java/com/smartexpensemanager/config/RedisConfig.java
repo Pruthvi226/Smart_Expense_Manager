@@ -54,6 +54,7 @@ public class RedisConfig {
     @Bean
     @Profile({"dev", "test", "cloud-free"})
     public org.springframework.cache.CacheManager localCacheManager() {
-        return new org.springframework.cache.concurrent.ConcurrentMapCacheManager("dashboard", "analytics");
+        return new org.springframework.cache.transaction.TransactionAwareCacheManagerProxy(
+                new org.springframework.cache.concurrent.ConcurrentMapCacheManager("dashboard", "analytics"));
     }
 }

@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.mail.javamail.JavaMailSender;
+
+
 import org.springframework.test.context.ActiveProfiles;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -15,14 +15,14 @@ import static org.assertj.core.api.Assertions.assertThat;
         "management.health.mail.enabled=false",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration"
 })
-@ActiveProfiles("prod")
+@ActiveProfiles(value = "prod", inheritProfiles = false)
 @EnabledIfEnvironmentVariable(named = "RUN_MYSQL_SCHEMA_TESTS", matches = "true")
-class MySqlSchemaTest {
+class MySqlSchemaTest extends ApplicationIntegrationTest {
     @Autowired Flyway flyway;
-    @MockBean JavaMailSender mail;
+
 
     @Test void versionedSchemaMigratesAndMatchesEntityMappings() {
-        assertThat(flyway.info().applied()).hasSize(4);
+        assertThat(flyway.info().applied()).hasSize(5);
         assertThat(flyway.info().pending()).isEmpty();
     }
 }

@@ -14,6 +14,7 @@ public class TokenRefreshResponse {
 
     public String getAccessToken() { return accessToken; }
     public void setAccessToken(String accessToken) { this.accessToken = accessToken; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public String getRefreshToken() { return refreshToken; }
     public void setRefreshToken(String refreshToken) { this.refreshToken = refreshToken; }
     public String getTokenType() { return tokenType; }

@@ -8,5 +8,7 @@ public interface RefreshTokenService {
     Optional<RefreshToken> findByToken(String token);
     RefreshToken createRefreshToken(Long userId);
     RefreshToken verifyExpiration(RefreshToken token);
+    RefreshToken rotate(RefreshToken token);
+    void revoke(Long userId, String sessionId);
     int deleteByUserId(Long userId);
 }

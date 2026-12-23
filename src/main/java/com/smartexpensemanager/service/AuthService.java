@@ -13,7 +13,7 @@ public interface AuthService {
     AuthResponse register(RegisterRequest request);
     AuthResponse login(LoginRequest request);
     TokenRefreshResponse refreshToken(RefreshTokenRequest request);
-    ApiResponse logout(Long userId);
+    ApiResponse logout(Long userId, String sessionId);
     ApiResponse forgotPassword(ForgotPasswordRequest request);
     ApiResponse resetPassword(ResetPasswordRequest request);
 }

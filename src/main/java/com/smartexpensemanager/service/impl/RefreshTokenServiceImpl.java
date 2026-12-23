@@ -30,9 +30,9 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     private final UserRepository userRepository;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<RefreshToken> findByToken(String token) {
-        return refreshTokenRepository.findByToken(token);
+        return refreshTokenRepository.findByToken(digest(token));
     }
 
     @Override
@@ -41,18 +41,33 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
 
-        refreshTokenRepository.deleteByUser(user);
-        // Hibernate queues inserts before deletes; flush the old unique user row first.
-        refreshTokenRepository.flush();
+        return rotate(RefreshToken.builder().user(user).build());
+    }
 
-        RefreshToken refreshToken = RefreshToken.builder()
-                .user(user)
-                .token(UUID.randomUUID().toString())
-                .expiryDate(Instant.now().plusMillis(refreshTokenDurationMs))
-                .revoked(false)
-                .build();
+    private static String digest(String secret) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
 
-        return refreshTokenRepository.save(refreshToken);
+    @Override
+    @Transactional
+    public RefreshToken rotate(RefreshToken token) {
+        String secret = UUID.randomUUID().toString();
+        token.setToken(digest(secret));
+        token.setExpiryDate(Instant.now().plusMillis(refreshTokenDurationMs));
+        RefreshToken saved = refreshTokenRepository.save(token);
+        saved.setIssuedSecret(secret);
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public void revoke(Long userId, String sessionId) {
+        refreshTokenRepository.deleteByUser_IdAndSessionId(userId, sessionId);
     }
 
     @Override
@@ -63,6 +78,12 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
             throw new TokenRefreshException(token.getToken(), "Refresh token was expired or revoked. Please make a new signin request");
         }
         return token;
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3600000, initialDelay = 3600000)
+    @Transactional
+    public void purgeExpired() {
+        refreshTokenRepository.purgeExpired(Instant.now());
     }
 
     @Override

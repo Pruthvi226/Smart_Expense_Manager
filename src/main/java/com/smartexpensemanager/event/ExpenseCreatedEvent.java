@@ -1,5 +1,7 @@
 package com.smartexpensemanager.event;
 
+import java.math.BigDecimal;
+
 import java.io.Serializable;
 
 public class ExpenseCreatedEvent implements Serializable {
@@ -8,12 +10,12 @@ public class ExpenseCreatedEvent implements Serializable {
     private Long userId;
     private String title;
     private String category;
-    private Double amount;
+    private BigDecimal amount;
     private String expenseDate;
 
     public ExpenseCreatedEvent() {}
 
-    public ExpenseCreatedEvent(Long expenseId, Long userId, String title, String category, Double amount, String expenseDate) {
+    public ExpenseCreatedEvent(Long expenseId, Long userId, String title, String category, BigDecimal amount, String expenseDate) {
         this.expenseId = expenseId;
         this.userId = userId;
         this.title = title;
@@ -30,8 +32,8 @@ public class ExpenseCreatedEvent implements Serializable {
     public void setTitle(String title) { this.title = title; }
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
-    public Double getAmount() { return amount; }
-    public void setAmount(Double amount) { this.amount = amount; }
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
     public String getExpenseDate() { return expenseDate; }
     public void setExpenseDate(String expenseDate) { this.expenseDate = expenseDate; }
 }

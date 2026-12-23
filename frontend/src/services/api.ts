@@ -2,8 +2,10 @@ import type { AuthResponse, Expense, Budget, User } from '../types';
 
 export const API_BASE =
   (import.meta.env?.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
-const TOKEN_KEY = 'sem_token';
-const REFRESH_TOKEN_KEY = 'sem_refresh_token';
+let access: string | null = null;
+const SESSION = 'sem_session_id';
+sessionStorage.removeItem('sem_token');
+sessionStorage.removeItem('sem_refresh_token');
 
 /** Demo/offline fallbacks only when explicitly enabled (Vite env or ?demo=1). */
 export function isDemoMode(): boolean {
@@ -25,10 +27,10 @@ function generateUUID(): string {
   });
 }
 
-export const getToken = (): string | null => sessionStorage.getItem(TOKEN_KEY);
-export const getRefreshToken = (): string | null => sessionStorage.getItem(REFRESH_TOKEN_KEY);
+export const getToken = () => access;
+export const sessionId = () => sessionStorage.getItem(SESSION);
 
-export function normalizeAuth(raw: AuthResponse): { accessToken: string; refreshToken: string; user: User } {
+export function normalizeAuth(raw: AuthResponse): { accessToken: string; user: User } {
   const accessToken = raw.accessToken || raw.token || '';
   const user: User = raw.user
     ? {
@@ -43,20 +45,19 @@ export function normalizeAuth(raw: AuthResponse): { accessToken: string; refresh
         email: raw.email ?? '',
         role: raw.role ?? 'USER',
       };
-  return { accessToken, refreshToken: raw.refreshToken, user };
+  return { accessToken, user };
 }
 
 export const setSession = (authData: AuthResponse) => {
   const session = normalizeAuth(authData);
-  sessionStorage.setItem(TOKEN_KEY, session.accessToken);
-  if (session.refreshToken) {
-    sessionStorage.setItem(REFRESH_TOKEN_KEY, session.refreshToken);
-  }
+  access = session.accessToken;
+  if (authData.sessionId) sessionStorage.setItem(SESSION, authData.sessionId);
+  else sessionStorage.removeItem(SESSION);
 };
 
 export const clearSession = () => {
-  sessionStorage.removeItem(TOKEN_KEY);
-  sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+  access = null;
+  sessionStorage.removeItem(SESSION);
   sessionStorage.removeItem('sem_user');
   window.dispatchEvent(new Event('sem:session-expired'));
 };
@@ -69,6 +70,7 @@ export function endSession(): void {
   if (live && token) {
     void fetch(`${API_BASE}/auth/logout`, {
       method: 'POST',
+      credentials: 'include', keepalive: true,
       headers: { Authorization: `Bearer ${token}` },
     }).catch(() => { /* Local sign-out still works when the API is unavailable. */ });
   }
@@ -76,7 +78,7 @@ export function endSession(): void {
 
 let refreshInFlight: Promise<boolean> | null = null;
 
-function tryRefreshToken(): Promise<boolean> {
+export function tryRefreshToken(): Promise<boolean> {
   if (!refreshInFlight) {
     refreshInFlight = refreshToken().finally(() => { refreshInFlight = null; });
   }
@@ -84,25 +86,22 @@ function tryRefreshToken(): Promise<boolean> {
 }
 
 async function refreshToken(): Promise<boolean> {
-  const refresh = getRefreshToken();
-  if (!refresh) return false;
+  const refresh = sessionId();
+  if (!refresh || isDemoMode()) return false;
   try {
     const res = await fetch(`${API_BASE}/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: refresh }),
+      credentials: 'include',
+      headers: { 'X-Session-Id': refresh },
     });
     if (!res.ok) return false;
     const payload = await res.json();
     const inner = payload.data ?? payload;
     // Ignore a refresh response if the user signed out or changed accounts while it ran.
-    if (getRefreshToken() !== refresh) return false;
+    if (sessionId() !== refresh) return false;
     const newAccess = inner.accessToken || inner.token;
     if (newAccess) {
-      sessionStorage.setItem(TOKEN_KEY, newAccess);
-      if (inner.refreshToken) {
-        sessionStorage.setItem(REFRESH_TOKEN_KEY, inner.refreshToken);
-      }
+      access = newAccess;
       return true;
     }
   } catch (e) {
@@ -132,15 +131,18 @@ export async function request<T>(path: string, options: RequestInit = {}, isRetr
     headers.set('Idempotency-Key', generateUUID());
   }
 
+  const originalSession = sessionId();
   const token = getToken();
   if (token && !anonymous) {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-    const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    const response = await fetch(`${API_BASE}${path}`, { ...options, credentials: 'include', headers });
 
     if (response.status === 401 && !anonymous && !isRetry) {
+      if (originalSession !== sessionId()) throw new ApiError('Session changed.', 409);
       const refreshed = await tryRefreshToken();
+      if (sessionId() && originalSession !== sessionId()) throw new ApiError('Session changed.', 409);
       if (refreshed) {
         return request<T>(path, { ...options, headers }, true);
       }
@@ -203,7 +205,7 @@ function getMockFallback<T>(path: string): T {
     return {
       token: `demo_jwt_${Date.now()}`,
       tokenType: 'Bearer',
-      refreshToken: `demo_refresh_${Date.now()}`,
+
       user: {
         id: 1,
         name: 'Demo Admin',

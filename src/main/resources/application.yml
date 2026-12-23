@@ -86,7 +86,7 @@ spring:
 app:
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:3000}
   jwtSecret: ${JWT_SECRET:${APP_JWT_SECRET:SmartExpenseManagerDevelopmentJwtSecretKeyChangeMeAtLeast64CharactersLongMustBeVeryLongKey1234567890}}
-  jwtExpirationMs: ${JWT_EXPIRATION:${APP_JWT_EXPIRATION_MS:86400000}}
+  jwtExpirationMs: ${JWT_EXPIRATION:${APP_JWT_EXPIRATION_MS:900000}}
   jwtRefreshExpirationMs: ${JWT_REFRESH_EXPIRATION:604800000}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}

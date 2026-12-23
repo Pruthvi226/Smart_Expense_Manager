@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { User, AuthResponse } from '../types';
-import { setSession, endSession, getToken, isDemoMode, normalizeAuth } from '../services/api';
+import { setSession, endSession, getToken, sessionId, tryRefreshToken, isDemoMode, normalizeAuth } from '../services/api';
 
 interface AuthContextType {
   user: User | null;
@@ -13,8 +13,12 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 function readStoredUser(): User | null {
-  const token = getToken();
-  if (!token) return null;
+  if (isDemoMode()) {
+    const demo = sessionStorage.getItem('sem_demo_user');
+    if (!demo) return null;
+    try { return JSON.parse(demo) as User; } catch { return null; }
+  }
+  if (!sessionId()) return null;
   const savedUser = sessionStorage.getItem('sem_user');
   if (!savedUser) return null;
   try {
@@ -27,6 +31,18 @@ function readStoredUser(): User | null {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => readStoredUser());
 
+  const [restoring, setRestoring] = useState(() => !!user && !getToken() && !isDemoMode());
+  useEffect(() => {
+    if (!restoring) return;
+    let active = true;
+    void tryRefreshToken().then(ok => {
+      if (!active) return;
+      if (!ok) setUser(null);
+      setRestoring(false);
+    });
+    return () => { active = false; };
+  }, [restoring]);
+
   useEffect(() => {
     const expire = () => setUser(null);
     window.addEventListener('sem:session-expired', expire);
@@ -34,13 +50,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const isAuthenticated = useMemo(() => {
+    if (restoring) return false;
     if (user && getToken()) return true;
     return isDemoMode() && !!user;
-  }, [user]);
+  }, [user, restoring]);
 
   const persistUser = (next: User | null) => {
     setUser(next);
-    if (next) sessionStorage.setItem('sem_user', JSON.stringify(next));
+    if (isDemoMode()) {
+      if (next) sessionStorage.setItem('sem_demo_user', JSON.stringify(next));
+      else sessionStorage.removeItem('sem_demo_user');
+      return;
+    }
+    if (next) sessionStorage.setItem(isDemoMode() ? 'sem_demo_user' : 'sem_user', JSON.stringify(next));
     else sessionStorage.removeItem('sem_user');
   };
 
@@ -53,7 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser((prev) => {
       if (!prev) return prev;
       const next = { ...prev, ...updates };
-      sessionStorage.setItem('sem_user', JSON.stringify(next));
+      sessionStorage.setItem(isDemoMode() ? 'sem_demo_user' : 'sem_user', JSON.stringify(next));
       return next;
     });
   }, []);
@@ -68,6 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [user, isAuthenticated, login, updateUser, logout],
   );
 
+  if (restoring) return null;
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 

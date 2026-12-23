@@ -1,32 +1,34 @@
 package com.smartexpensemanager.security;
 
 import com.smartexpensemanager.entity.IdempotencyKey;
-import com.smartexpensemanager.exception.IdempotencyException;
 import com.smartexpensemanager.service.IdempotencyService;
 import com.smartexpensemanager.util.SecurityUtil;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ContentCachingResponseWrapper;
 
 import java.io.IOException;
-import java.util.Optional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @Component
 public class IdempotencyFilter extends OncePerRequestFilter {
 
-    private static final Logger log = LoggerFactory.getLogger(IdempotencyFilter.class);
     public static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
 
     private final IdempotencyService idempotencyService;
     private final SecurityUtil securityUtil;
 
-    public IdempotencyFilter(IdempotencyService idempotencyService, SecurityUtil securityUtil) {
+    private final PlatformTransactionManager transactions;
+
+    public IdempotencyFilter(IdempotencyService idempotencyService, SecurityUtil securityUtil,
+                             PlatformTransactionManager transactions) {
+        this.transactions = transactions;
         this.idempotencyService = idempotencyService;
         this.securityUtil = securityUtil;
     }
@@ -38,7 +40,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         String keyHeader = request.getHeader(IDEMPOTENCY_KEY_HEADER);
         String method = request.getMethod();
 
-        if (keyHeader == null || keyHeader.isBlank()
+        // Never store login secrets, logout responses or administrative operations.
+        if (!request.getRequestURI().substring(request.getContextPath().length()).matches("/api/(v1/)?(expenses|incomes|budgets|accounts|goals|recurring|categories)(/.*)?")
+                || keyHeader == null || keyHeader.isBlank()
                 || !("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method))) {
             filterChain.doFilter(request, response);
             return;
@@ -63,36 +67,52 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         String requestHash = idempotencyService.computeHash(
                 method + " " + request.getRequestURI() + "?" + request.getQueryString(), wrappedRequest.getCachedBodyAsString());
 
-        Optional<IdempotencyKey> existingKeyOpt = idempotencyService.findKey(userId, keyHeader);
-        if (existingKeyOpt.isPresent()) {
-            IdempotencyKey existingKey = existingKeyOpt.get();
-            if (!requestHash.equals(existingKey.getRequestHash())) {
-                response.setStatus(409);
-                response.setContentType("application/json");
-                response.getWriter().write("{\"status\":409,\"message\":\"Idempotency-Key was already used with a different request\"}");
-                return;
-            }
-            log.info("Duplicate request detected with Idempotency-Key: {}. Returning cached response.", keyHeader);
-            response.setStatus(existingKey.getResponseStatus());
-            response.setContentType("application/json");
-            if (existingKey.getResponseBody() != null) {
-                response.getWriter().write(existingKey.getResponseBody());
-            }
+        var previous = idempotencyService.findKey(userId, keyHeader);
+        if (previous.isPresent()) {
+            replay(response, previous.get(), requestHash);
             return;
         }
 
-        filterChain.doFilter(wrappedRequest, wrappedResponse);
-
-        int status = wrappedResponse.getStatus();
-        if (status >= 200 && status < 300) {
-            String responseBody = new String(wrappedResponse.getContentAsByteArray());
+        // The unique insert, application write and replay body commit together.
+        // A competing insert waits for commit or rollback in the database.
+        var tx = transactions.getTransaction(new DefaultTransactionDefinition());
+        try {
+            IdempotencyKey reservation;
             try {
-                idempotencyService.saveKey(userId, keyHeader, requestHash, status, responseBody);
-            } catch (Exception e) {
-                log.error("Failed to save idempotency key record: {}", e.getMessage());
+                reservation = idempotencyService.reserve(userId, keyHeader, requestHash);
+            } catch (DataIntegrityViolationException duplicate) {
+                transactions.rollback(tx);
+                replay(response, idempotencyService.findKey(userId, keyHeader).orElseThrow(() -> duplicate), requestHash);
+                return;
             }
+            filterChain.doFilter(wrappedRequest, wrappedResponse);
+            int status = wrappedResponse.getStatus();
+            if (status >= 200 && status < 300) {
+                reservation.setResponseStatus(status);
+                reservation.setResponseBody(new String(wrappedResponse.getContentAsByteArray(),
+                        java.nio.charset.StandardCharsets.UTF_8));
+                transactions.commit(tx);
+            } else {
+                transactions.rollback(tx);
+            }
+        } finally {
+            if (!tx.isCompleted()) transactions.rollback(tx);
         }
-
         wrappedResponse.copyBodyToResponse();
+    }
+
+    private void replay(HttpServletResponse response, IdempotencyKey existingKey, String requestHash)
+            throws IOException {
+        if (!requestHash.equals(existingKey.getRequestHash())) {
+            response.setStatus(409);
+            response.setContentType("application/json");
+            response.getWriter().write("{\"status\":409,\"message\":\"Idempotency-Key was already used with a different request\"}");
+            return;
+        }
+        response.setStatus(existingKey.getResponseStatus());
+        response.setContentType("application/json");
+        if (existingKey.getResponseBody() != null) {
+            response.getWriter().write(existingKey.getResponseBody());
+        }
     }
 }

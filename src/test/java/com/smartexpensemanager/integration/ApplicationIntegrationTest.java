@@ -47,11 +47,30 @@ class ApplicationIntegrationTest {
     @Autowired KafkaProducerService publisher;
     @MockBean JavaMailSender mail;
 
+    private final java.util.Map<String, jakarta.servlet.http.Cookie> cookies = new java.util.HashMap<>();
+
+    private JsonNode session(org.springframework.mock.web.MockHttpServletResponse response) throws Exception {
+        JsonNode auth = json.readTree(response.getContentAsString());
+        assertThat(auth.has("refreshToken")).isFalse();
+        var cookie = response.getCookie("sem_refresh");
+        assertThat(cookie).isNotNull();
+        assertThat(cookie.isHttpOnly()).isTrue();
+        assertThat(cookie.getSecure()).isTrue();
+        assertThat(cookie.getAttribute("SameSite")).isEqualTo("Strict");
+        cookies.put(auth.get("sessionId").asText(), cookie);
+        return auth;
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder refresh(JsonNode auth) {
+        String sid = auth.get("sessionId").asText();
+        return post("/api/v1/auth/refresh").cookie(cookies.get(sid)).header("X-Session-Id", sid);
+    }
+
     private JsonNode register(String email) throws Exception {
         String body = json.writeValueAsString(java.util.Map.of("name", "Test User", "email", email,
                 "password", "StrongPassword123!"));
-        return json.readTree(mvc.perform(post("/api/v1/auth/register").contentType("application/json").content(body))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        return session(mvc.perform(post("/api/v1/auth/register").contentType("application/json").content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse());
     }
 
     private String email() { return "test-" + UUID.randomUUID() + "@example.com"; }
@@ -60,24 +79,51 @@ class ApplicationIntegrationTest {
                 "category", "Food", "expenseDate", LocalDate.now().toString()));
     }
 
-    @Test void repeatedLoginAndRefreshRotateTheUniqueUserToken() throws Exception {
+    @Test void rotationAndLogoutAreDeviceScoped() throws Exception {
         String email = email();
-        JsonNode registered = register(email);
+        JsonNode first = register(email);
         String loginBody = json.writeValueAsString(java.util.Map.of("email", email, "password", "StrongPassword123!"));
-        JsonNode loggedIn = json.readTree(mvc.perform(post("/api/v1/auth/login").contentType("application/json")
-                .content(loginBody)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(loggedIn.path("refreshToken")).isNotEqualTo(registered.path("refreshToken"));
-        mvc.perform(post("/api/v1/auth/refresh").contentType("application/json")
-                .content(json.writeValueAsString(java.util.Map.of("refreshToken", registered.path("refreshToken").asText()))))
+        JsonNode second = session(mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+                .content(loginBody)).andExpect(status().isOk()).andReturn().getResponse());
+        assertThat(first.get("sessionId")).isNotEqualTo(second.get("sessionId"));
+        mvc.perform(post("/api/v1/auth/refresh").cookie(cookies.get(second.get("sessionId").asText())))
                 .andExpect(status().isForbidden());
-        JsonNode rotated = json.readTree(mvc.perform(post("/api/v1/auth/refresh").contentType("application/json")
-                .content(json.writeValueAsString(java.util.Map.of("refreshToken", loggedIn.path("refreshToken").asText()))))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(rotated.path("refreshToken")).isNotEqualTo(loggedIn.path("refreshToken"));
-        mvc.perform(post("/api/v1/auth/refresh").contentType("application/json")
-                .content(json.writeValueAsString(java.util.Map.of("refreshToken", loggedIn.path("refreshToken").asText()))))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/auth/login").contentType("application/json").content(loginBody)).andExpect(status().isOk());
+        var rotated = mvc.perform(refresh(second)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist()).andReturn().getResponse();
+        mvc.perform(refresh(second)).andExpect(status().isForbidden());
+        cookies.put(second.get("sessionId").asText(), rotated.getCookie("sem_refresh"));
+        String bearer = "Bearer " + second.get("token").asText();
+        mvc.perform(post("/api/v1/auth/logout").header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(cookie().maxAge("sem_refresh", 0));
+        mvc.perform(get("/api/v1/users/profile").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(refresh(second)).andExpect(status().isForbidden());
+        mvc.perform(refresh(first)).andExpect(status().isOk());
+    }
+
+    @Test void concurrentFirstRequestsShareOneResultAndStaleUpdatesConflict() throws Exception {
+        String bearer = "Bearer " + register(email()).get("token").asText();
+        String key = UUID.randomUUID().toString();
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        java.util.concurrent.Callable<String> create = () -> {
+            start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return mvc.perform(post("/api/v1/expenses").header("Authorization", bearer)
+                    .header("Idempotency-Key", key).contentType("application/json").content(expense()))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        };
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var one = pool.submit(create);
+            var two = pool.submit(create);
+            String result = one.get();
+            assertThat(two.get()).isEqualTo(result);
+            var row = json.readTree(result);
+            var update = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(expense());
+            update.put("version", row.get("version").asLong()).put("title", "Dinner");
+            String path = "/api/v1/expenses/" + row.get("id").asLong();
+            mvc.perform(put(path).header("Authorization", bearer).contentType("application/json").content(update.toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("version").value(row.get("version").asInt() + 1));
+            mvc.perform(put(path).header("Authorization", bearer).contentType("application/json").content(update.toString()))
+                    .andExpect(status().isConflict());
+        }
     }
 
     @Test void failedLoginsPersistAndBlockExistingAccessAndRefreshTokens() throws Exception {
@@ -93,8 +139,7 @@ class ApplicationIntegrationTest {
         assertThat(stored.getAccountNonLocked()).isFalse();
         mvc.perform(get("/api/v1/users/profile").header("Authorization", "Bearer " + auth.path("token").asText()))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/auth/refresh").contentType("application/json")
-                .content(json.writeValueAsString(java.util.Map.of("refreshToken", auth.path("refreshToken").asText()))))
+        mvc.perform(refresh(auth))
                 .andExpect(status().isForbidden());
     }
 
@@ -114,8 +159,7 @@ class ApplicationIntegrationTest {
         String reset = json.writeValueAsString(java.util.Map.of("token", token, "newPassword", "NewPassword123!"));
         mvc.perform(post("/api/v1/auth/reset-password").contentType("application/json").content(reset)).andExpect(status().isOk());
         mvc.perform(post("/api/v1/auth/reset-password").contentType("application/json").content(reset)).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/auth/refresh").contentType("application/json")
-                .content(json.writeValueAsString(java.util.Map.of("refreshToken", auth.path("refreshToken").asText()))))
+        mvc.perform(refresh(auth))
                 .andExpect(status().isForbidden());
     }
 
@@ -193,7 +237,7 @@ class ApplicationIntegrationTest {
         long userId = auth.path("user").path("id").asLong();
         TransactionTemplate transaction = new TransactionTemplate(transactions);
         transaction.executeWithoutResult(status -> {
-            publisher.publishExpenseCreated(new ExpenseCreatedEvent(999L, userId, "Rolled back", "Food", 6000.0, "2026-10-10"));
+            publisher.publishExpenseCreated(new ExpenseCreatedEvent(999L, userId, "Rolled back", "Food", new java.math.BigDecimal("6000.00"), "2026-10-10"));
             status.setRollbackOnly();
         });
         assertThat(notifications.findByUserIdOrderByCreatedAtDesc(userId, org.springframework.data.domain.PageRequest.of(0, 100))
@@ -210,5 +254,33 @@ class ApplicationIntegrationTest {
         register(originalEmail);
         mvc.perform(get("/api/v1/users/profile").header("Authorization", bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("data.id").value(auth.path("user").path("id").asLong()));
+    }
+
+    @Autowired com.smartexpensemanager.kafka.OutboxRepository outbox;
+    @Autowired org.springframework.cache.CacheManager cacheManager;
+
+    @Test void rollbackPreservesCacheAndDiscardsOutboxWhileCommitDoesBoth() {
+        var cache = java.util.Objects.requireNonNull(cacheManager.getCache("dashboard"));
+        long id = 84591L;
+        cache.put(id, "initial");
+        var producer = new KafkaProducerService(event -> {}, outbox, json, true);
+        var event = new ExpenseCreatedEvent(1L, id, "Test", "Food",
+                new java.math.BigDecimal("9999999999.99"), "2026-01-01");
+        long before = outbox.count();
+        var tx = new TransactionTemplate(transactions);
+        tx.executeWithoutResult(status -> {
+            producer.publishExpenseCreated(event);
+            cache.evict(id);
+            assertThat(cache.get(id)).isNotNull();
+            status.setRollbackOnly();
+        });
+        assertThat(outbox.count()).isEqualTo(before);
+        assertThat(cache.get(id)).isNotNull();
+        tx.executeWithoutResult(status -> {
+            producer.publishExpenseCreated(event);
+            cache.evict(id);
+        });
+        assertThat(outbox.count()).isEqualTo(before + 1);
+        assertThat(cache.get(id)).isNull();
     }
 }

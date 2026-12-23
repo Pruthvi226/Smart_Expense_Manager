@@ -83,8 +83,8 @@ public class AuthServiceImpl implements AuthService {
         kafkaProducerService.publishUserRegistered(new UserRegisteredEvent(
                 savedUser.getId(), savedUser.getName(), savedUser.getEmail()));
 
-        String accessToken = jwtTokenProvider.generateTokenFromUserId(savedUser.getId(), savedUser.getEmail());
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(savedUser.getId());
+        String accessToken = jwtTokenProvider.generateTokenFromUserId(savedUser.getId(), savedUser.getEmail(), refreshToken.getSessionId());
 
         UserResponse userResponse = UserResponse.builder()
                 .id(savedUser.getId())
@@ -96,7 +96,8 @@ public class AuthServiceImpl implements AuthService {
 
         return AuthResponse.builder()
                 .token(accessToken)
-                .refreshToken(refreshToken.getToken())
+                .refreshToken(refreshToken.getIssuedSecret())
+                .sessionId(refreshToken.getSessionId())
                 .user(userResponse)
                 .build();
     }
@@ -138,8 +139,8 @@ public class AuthServiceImpl implements AuthService {
         user.setFailedLoginAttempts(0);
         userRepository.save(user);
 
-        String accessToken = jwtTokenProvider.generateTokenFromUserId(user.getId(), user.getEmail());
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getId());
+        String accessToken = jwtTokenProvider.generateTokenFromUserId(user.getId(), user.getEmail(), refreshToken.getSessionId());
 
         UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())
@@ -151,7 +152,8 @@ public class AuthServiceImpl implements AuthService {
 
         return AuthResponse.builder()
                 .token(accessToken)
-                .refreshToken(refreshToken.getToken())
+                .refreshToken(refreshToken.getIssuedSecret())
+                .sessionId(refreshToken.getSessionId())
                 .user(userResponse)
                 .build();
     }
@@ -163,16 +165,17 @@ public class AuthServiceImpl implements AuthService {
 
         return refreshTokenService.findByToken(requestRefreshToken)
                 .map(refreshTokenService::verifyExpiration)
-                .map(RefreshToken::getUser)
-                .map(user -> {
+                .filter(token -> request.getSessionId().equals(token.getSessionId()))
+                .map(token -> {
+                    User user = token.getUser();
                     if (Boolean.FALSE.equals(user.getAccountNonLocked())) {
                         throw new TokenRefreshException("", "Account is locked. Please sign in again later.");
                     }
-                    String accessToken = jwtTokenProvider.generateTokenFromUserId(user.getId(), user.getEmail());
-                    RefreshToken newRefreshToken = refreshTokenService.createRefreshToken(user.getId());
+                    String accessToken = jwtTokenProvider.generateTokenFromUserId(user.getId(), user.getEmail(), token.getSessionId());
+                    RefreshToken newRefreshToken = refreshTokenService.rotate(token);
                     return TokenRefreshResponse.builder()
                             .accessToken(accessToken)
-                            .refreshToken(newRefreshToken.getToken())
+                            .refreshToken(newRefreshToken.getIssuedSecret())
                             .tokenType("Bearer")
                             .build();
                 })
@@ -181,8 +184,8 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public ApiResponse logout(Long userId) {
-        refreshTokenService.deleteByUserId(userId);
+    public ApiResponse logout(Long userId, String sessionId) {
+        refreshTokenService.revoke(userId, sessionId);
         return new ApiResponse(true, "User logged out successfully");
     }
 

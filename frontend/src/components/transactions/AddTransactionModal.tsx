@@ -133,12 +133,12 @@ export const AddTransactionModal: React.FC<AddTransactionModalProps> = ({
               incomeDate: date,
             };
 
-      const created = await request<{ id?: number }>(endpoint, {
+      const created = await request<{ id?: number; version?: number }>(endpoint, {
         method: 'POST',
         body: JSON.stringify(payload),
       });
       if (type === 'EXPENSE') {
-        addExpense({ ...newExpense, id: Number(created?.id ?? newExpense.id) });
+        addExpense({ ...newExpense, id: Number(created?.id ?? newExpense.id), version: created?.version ?? newExpense.version });
       }
     } catch (err) {
       if (isDemoMode() && type === 'EXPENSE') {

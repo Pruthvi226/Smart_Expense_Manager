@@ -36,16 +36,16 @@ public class IdempotencyServiceImpl implements IdempotencyService {
 
     @Override
     @Transactional
-    public IdempotencyKey saveKey(Long userId, String idempotencyKey, String requestHash, int status, String responseBody) {
+    public IdempotencyKey reserve(Long userId, String idempotencyKey, String requestHash) {
+        idempotencyKeyRepository.removeExpired(userId, idempotencyKey, LocalDateTime.now());
         IdempotencyKey record = IdempotencyKey.builder()
                 .userId(userId)
                 .idempotencyKey(idempotencyKey)
                 .requestHash(requestHash)
-                .responseStatus(status)
-                .responseBody(responseBody)
+                .responseStatus(0)
                 .expiresAt(LocalDateTime.now().plusHours(24))
                 .build();
-        return idempotencyKeyRepository.save(record);
+        return idempotencyKeyRepository.saveAndFlush(record);
     }
 
     @Override

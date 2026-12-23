@@ -27,6 +27,10 @@ public class ExpenseRequest {
     @NotNull(message = "Expense date is required")
     private LocalDate expenseDate;
 
+    private Long version;
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
+
     public ExpenseRequest() {}
 
     public ExpenseRequest(String title, BigDecimal amount, String category, String description, LocalDate expenseDate) {

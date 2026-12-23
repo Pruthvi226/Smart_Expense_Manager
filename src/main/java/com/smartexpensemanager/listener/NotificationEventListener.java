@@ -50,7 +50,7 @@ public class NotificationEventListener {
     @Async
     @TransactionalEventListener
     public void handleExpenseCreated(ExpenseCreatedEvent event) {
-        if (event.getAmount() != null && event.getAmount() >= 5000.0) {
+        if (event.getAmount() != null && event.getAmount().compareTo(java.math.BigDecimal.valueOf(5000)) >= 0) {
             String title = "Large Expense Recorded";
             String message = String.format("A large expense of USD %.2f ('%s') was added to category '%s'.",
                     event.getAmount(), event.getTitle(), event.getCategory());

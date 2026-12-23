@@ -34,14 +34,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String jwt = getJwtFromRequest(request);
 
-            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
-                Long userId = tokenProvider.getUserIdFromJWT(jwt);
-                UserDetails userDetails = customUserDetailsService.loadUserById(userId);
-                if (!userDetails.isAccountNonLocked() || !userDetails.isEnabled()
-                        || !userDetails.isAccountNonExpired() || !userDetails.isCredentialsNonExpired()) {
-                    filterChain.doFilter(request, response);
-                    return;
-                }
+            if (StringUtils.hasText(jwt)) {
+                var claims = tokenProvider.verifiedClaims(jwt);
+                String sid = java.util.Objects.requireNonNull(claims.get("sid", String.class));
+                UserDetails userDetails = customUserDetailsService.activePrincipal(claims.get("userId", Long.class), sid);
+                request.setAttribute("authenticatedSession", sid);
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         userDetails, null, userDetails.getAuthorities());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

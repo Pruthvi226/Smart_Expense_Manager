@@ -16,7 +16,23 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
 
-    public CustomUserDetailsService(UserRepository userRepository) {
+    private final com.smartexpensemanager.repository.RefreshTokenRepository sessions;
+    private record State(Long id, String email, String role) {}
+    // Never cache session validity, lock status or credentials.
+    private final org.springframework.util.ConcurrentLruCache<State, UserPrincipal> principals =
+            new org.springframework.util.ConcurrentLruCache<>(1024, state -> new UserPrincipal(
+                    state.id(), state.email(), null, true, java.util.List.of(
+                    new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + state.role()))));
+
+    public UserPrincipal activePrincipal(Long userId, String sid) {
+        var account = sessions.active(sid, userId, java.time.Instant.now())
+                .orElseThrow(() -> new UsernameNotFoundException("Inactive session"));
+        return principals.get(new State(userId, account.getEmail(), account.getRole()));
+    }
+
+    public CustomUserDetailsService(UserRepository userRepository,
+                                    com.smartexpensemanager.repository.RefreshTokenRepository sessions) {
+        this.sessions = sessions;
         this.userRepository = userRepository;
     }
 

@@ -5,6 +5,9 @@ public class AuthResponse {
     private String refreshToken;
     private String tokenType = "Bearer";
     private UserResponse user;
+    private String sessionId;
+    public String getSessionId() { return sessionId; }
+    public void setSessionId(String sessionId) { this.sessionId = sessionId; }
 
     public AuthResponse() {}
     public AuthResponse(String token, String refreshToken, String tokenType, UserResponse user) {
@@ -16,6 +19,7 @@ public class AuthResponse {
 
     public String getToken() { return token; }
     public void setToken(String token) { this.token = token; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public String getRefreshToken() { return refreshToken; }
     public void setRefreshToken(String refreshToken) { this.refreshToken = refreshToken; }
     public String getTokenType() { return tokenType; }
@@ -25,6 +29,8 @@ public class AuthResponse {
 
     public static AuthResponseBuilder builder() { return new AuthResponseBuilder(); }
     public static class AuthResponseBuilder {
+        private String sessionId;
+        public AuthResponseBuilder sessionId(String value) { this.sessionId = value; return this; }
         private String token;
         private String refreshToken;
         private String tokenType = "Bearer";
@@ -34,6 +40,10 @@ public class AuthResponse {
         public AuthResponseBuilder refreshToken(String refreshToken) { this.refreshToken = refreshToken; return this; }
         public AuthResponseBuilder tokenType(String tokenType) { this.tokenType = tokenType; return this; }
         public AuthResponseBuilder user(UserResponse user) { this.user = user; return this; }
-        public AuthResponse build() { return new AuthResponse(token, refreshToken, tokenType, user); }
+        public AuthResponse build() {
+            AuthResponse response = new AuthResponse(token, refreshToken, tokenType, user);
+            response.setSessionId(sessionId);
+            return response;
+        }
     }
 }

@@ -22,10 +22,14 @@ function setup() {
 test('concurrent 401s share refresh and keep the original write idempotency key', async () => {
   setup();
   const api = await loadModule('../src/services/api.ts');
+  api.setSession({ token: 'old-access', sessionId: 'device' });
   let refreshCount = 0;
   const writes = [];
   globalThis.fetch = async (url, options) => {
     if (url.endsWith('/auth/refresh')) {
+      assert.equal(options.credentials, 'include');
+      assert.equal(options.headers['X-Session-Id'], 'device');
+      assert.equal(options.body, undefined);
       refreshCount++;
       await new Promise(resolve => setTimeout(resolve, 10));
       return Response.json({ accessToken: 'new-access', refreshToken: 'new-refresh' });
@@ -48,6 +52,7 @@ test('concurrent 401s share refresh and keep the original write idempotency key'
 test('bad login shows the API message without refreshing or erasing another session', async () => {
   const saved = setup();
   const api = await loadModule('../src/services/api.ts');
+  api.setSession({ token: 'old-access', sessionId: 'device' });
   let calls = 0;
   globalThis.fetch = async (_url, options) => {
     calls++;
@@ -56,12 +61,14 @@ test('bad login shows the API message without refreshing or erasing another sess
   };
   await assert.rejects(api.request('/auth/login', { method: 'POST', body: '{}' }), { message: 'Invalid email or password', status: 401 });
   assert.equal(calls, 1);
-  assert.equal(saved.get('sem_token'), 'old-access');
+  assert.equal(api.getToken(), 'old-access');
+  assert.equal(saved.has('sem_refresh_token'), false);
 });
 
 test('logout during refresh cannot restore credentials', async () => {
   const saved = setup();
   const api = await loadModule('../src/services/api.ts');
+  api.setSession({ token: 'old-access', sessionId: 'device' });
   globalThis.fetch = async url => {
     if (url.endsWith('/auth/refresh')) {
       api.clearSession();
@@ -77,6 +84,7 @@ test('demo does not issue any live API calls', async () => {
   setup();
   window.location.search = '?demo=1';
   const api = await loadModule('../src/services/api.ts');
+  api.setSession({ token: 'old-access', sessionId: 'device' });
   globalThis.fetch = () => { throw new Error('Unexpected live call'); };
   assert.equal((await api.request('/expenses')).length, 6);
 });
@@ -84,21 +92,23 @@ test('demo does not issue any live API calls', async () => {
 test('a stale refresh failure does not erase a newly signed-in account', async () => {
   const saved = setup();
   const api = await loadModule('../src/services/api.ts');
+  api.setSession({ token: 'old-access', sessionId: 'device' });
   globalThis.fetch = async url => {
     if (url.endsWith('/auth/refresh')) {
-      saved.set('sem_token', 'other-account');
-      saved.set('sem_refresh_token', 'other-refresh');
+      api.setSession({ token: 'other-account', sessionId: 'second' });
       return new Response('', { status: 403 });
     }
     return new Response('', { status: 401 });
   };
   await assert.rejects(api.request('/expenses'), { status: 409 });
-  assert.equal(saved.get('sem_token'), 'other-account');
+  assert.equal(api.getToken(), 'other-account');
+  assert.equal(saved.has('sem_token'), false);
 });
 
 test('sign-out clears locally and attempts revocation with the original token only in live mode', async () => {
   const saved = setup();
   const api = await loadModule('../src/services/api.ts');
+  api.setSession({ token: 'old-access', sessionId: 'device' });
   const calls = [];
   globalThis.fetch = async (url, options) => {
     calls.push({ url, auth: new Headers(options.headers).get('Authorization') });
@@ -107,7 +117,7 @@ test('sign-out clears locally and attempts revocation with the original token on
   api.endSession();
   assert.equal(saved.has('sem_token'), false);
   assert.deepEqual(calls, [{ url: '/api/v1/auth/logout', auth: 'Bearer old-access' }]);
-  saved.set('sem_token', 'demo-access');
+  api.setSession({ token: 'demo-access' });
   window.location.search = '?demo=1';
   api.endSession();
   assert.equal(saved.has('sem_token'), false);

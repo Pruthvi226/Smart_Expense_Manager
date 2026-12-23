@@ -29,7 +29,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack, onForgo
     const mockAuth: AuthResponse = {
       token: `demo_jwt_${Date.now()}`,
       tokenType: 'Bearer',
-      refreshToken: `demo_refresh_${Date.now()}`,
+
       user: {
         id: 1,
         name: 'Demo Admin',

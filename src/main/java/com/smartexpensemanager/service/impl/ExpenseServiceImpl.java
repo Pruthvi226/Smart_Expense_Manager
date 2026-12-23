@@ -76,14 +76,13 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         if (meterRegistry != null) {
             meterRegistry.counter("expenses_created_total", "category", request.getCategory()).increment();
-            meterRegistry.counter("expenses_amount_total").increment(request.getAmount().doubleValue());
         }
 
         checkAndPublishBudgetAlert(user, request.getCategory(), request.getExpenseDate());
 
         kafkaProducerService.publishExpenseCreated(new ExpenseCreatedEvent(
                 saved.getId(), userId, saved.getTitle(), saved.getCategory(),
-                saved.getAmount().doubleValue(), saved.getExpenseDate().toString()));
+                saved.getAmount(), saved.getExpenseDate().toString()));
 
         return mapToResponse(saved);
     }
@@ -99,6 +98,9 @@ public class ExpenseServiceImpl implements ExpenseService {
             throw new ResourceNotFoundException("Expense", "id", expenseId);
         }
 
+        if (request.getVersion() == null || !request.getVersion().equals(expense.getVersion())) {
+            throw new org.springframework.orm.ObjectOptimisticLockingFailureException(Expense.class, expenseId);
+        }
         BigDecimal oldAmount = expense.getAmount();
 
         expense.setTitle(request.getTitle());
@@ -107,12 +109,12 @@ public class ExpenseServiceImpl implements ExpenseService {
         expense.setDescription(request.getDescription());
         expense.setExpenseDate(request.getExpenseDate());
 
-        Expense updated = expenseRepository.save(expense);
+        Expense updated = expenseRepository.saveAndFlush(expense);
 
         checkAndPublishBudgetAlert(expense.getUser(), request.getCategory(), request.getExpenseDate());
 
         kafkaProducerService.publishExpenseUpdated(new ExpenseUpdatedEvent(
-                updated.getId(), userId, oldAmount.doubleValue(), updated.getAmount().doubleValue(), updated.getCategory()));
+                updated.getId(), userId, oldAmount, updated.getAmount(), updated.getCategory()));
 
         return mapToResponse(updated);
     }
@@ -131,7 +133,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         expenseRepository.delete(expense);
 
         kafkaProducerService.publishExpenseDeleted(new ExpenseDeletedEvent(
-                expense.getId(), userId, expense.getAmount().doubleValue(), expense.getCategory()));
+                expense.getId(), userId, expense.getAmount(), expense.getCategory()));
     }
 
     @Override
@@ -212,8 +214,8 @@ public class ExpenseServiceImpl implements ExpenseService {
                     meterRegistry.counter("budget_exceeded_total", "category", category).increment();
                 }
                 kafkaProducerService.publishBudgetExceeded(new BudgetExceededEvent(
-                        user.getId(), user.getEmail(), category, budget.getLimitAmount().doubleValue(),
-                        spentAmount.doubleValue(), month, year));
+                        user.getId(), user.getEmail(), category, budget.getLimitAmount(),
+                        spentAmount, month, year));
             }
         }
     }

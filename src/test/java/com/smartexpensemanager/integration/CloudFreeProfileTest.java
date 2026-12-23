@@ -5,7 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
-import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy;
 import org.springframework.context.ApplicationContext;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -33,7 +33,7 @@ class CloudFreeProfileTest {
     @Autowired MockMvc mvc;
 
     @Test void publicPortfolioRuntimeNeedsNoRedisOrKafka() throws Exception {
-        assertThat(cache).isInstanceOf(ConcurrentMapCacheManager.class);
+        assertThat(cache).isInstanceOf(TransactionAwareCacheManagerProxy.class);
         assertThat(context.getBeansOfType(RedisTemplate.class)).isEmpty();
         assertThat(context.getBeansOfType(KafkaTemplate.class)).isEmpty();
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk())

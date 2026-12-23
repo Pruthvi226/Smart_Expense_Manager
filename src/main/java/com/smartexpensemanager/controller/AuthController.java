@@ -29,33 +29,53 @@ public class AuthController {
     private final AuthService authService;
     private final SecurityUtil securityUtil;
 
+    @org.springframework.beans.factory.annotation.Value("${app.secure-cookie:true}")
+    private boolean secureCookie = true;
+    @org.springframework.beans.factory.annotation.Value("${app.jwtRefreshExpirationMs:604800000}")
+    private long lifetimeMs = 604800000;
+
+    private <T> ResponseEntity<T> reply(HttpStatus status, T body, String secret) {
+        var cookie = org.springframework.http.ResponseCookie.from("sem_refresh", secret)
+                .httpOnly(true).secure(secureCookie).sameSite("Strict").path("/api/")
+                .maxAge(secret.isEmpty() ? 0 : lifetimeMs / 1000).build();
+        return ResponseEntity.status(status).header("Set-Cookie", cookie.toString())
+                .header("Cache-Control", "no-store").body(body);
+    }
+
     @PostMapping("/register")
     @Operation(summary = "Register a new user", description = "Creates a new user account with BCrypt encoded password and returns JWT access & refresh tokens")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         AuthResponse response = authService.register(request);
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+        return reply(HttpStatus.CREATED, response, response.getRefreshToken());
     }
 
     @PostMapping("/login")
     @Operation(summary = "User login", description = "Authenticates user credentials and returns JWT access & refresh tokens. Locks account after 5 failed attempts.")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthResponse response = authService.login(request);
-        return ResponseEntity.ok(response);
+        return reply(HttpStatus.OK, response, response.getRefreshToken());
     }
 
     @PostMapping("/refresh")
     @Operation(summary = "Refresh access token", description = "Rotates refresh token and generates a fresh JWT access token")
-    public ResponseEntity<TokenRefreshResponse> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
+    public ResponseEntity<TokenRefreshResponse> refreshToken(
+            @CookieValue(value = "sem_refresh", defaultValue = "") String secret,
+            @RequestHeader(value = "X-Session-Id", defaultValue = "") String sid) {
+        if (secret.isBlank() || sid.isBlank()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        RefreshTokenRequest request = new RefreshTokenRequest(secret);
+        request.setSessionId(sid);
         TokenRefreshResponse response = authService.refreshToken(request);
-        return ResponseEntity.ok(response);
+        return reply(HttpStatus.OK, response, response.getRefreshToken());
     }
 
     @PostMapping("/logout")
     @Operation(summary = "User logout", description = "Revokes current refresh token and logs out the user")
-    public ResponseEntity<ApiResponse> logout() {
+    public ResponseEntity<ApiResponse> logout(@RequestAttribute("authenticatedSession") String sid) {
         Long userId = securityUtil.getCurrentUserId();
-        ApiResponse response = authService.logout(userId);
-        return ResponseEntity.ok(response);
+        ApiResponse response = authService.logout(userId, sid);
+        return reply(HttpStatus.OK, response, "");
     }
 
     @PostMapping("/forgot-password")

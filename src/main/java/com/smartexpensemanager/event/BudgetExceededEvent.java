@@ -1,5 +1,7 @@
 package com.smartexpensemanager.event;
 
+import java.math.BigDecimal;
+
 import java.io.Serializable;
 
 public class BudgetExceededEvent implements Serializable {
@@ -7,14 +9,14 @@ public class BudgetExceededEvent implements Serializable {
     private Long userId;
     private String userEmail;
     private String category;
-    private Double limitAmount;
-    private Double spentAmount;
+    private BigDecimal limitAmount;
+    private BigDecimal spentAmount;
     private Integer month;
     private Integer year;
 
     public BudgetExceededEvent() {}
 
-    public BudgetExceededEvent(Long userId, String userEmail, String category, Double limitAmount, Double spentAmount, Integer month, Integer year) {
+    public BudgetExceededEvent(Long userId, String userEmail, String category, BigDecimal limitAmount, BigDecimal spentAmount, Integer month, Integer year) {
         this.userId = userId;
         this.userEmail = userEmail;
         this.category = category;
@@ -30,10 +32,10 @@ public class BudgetExceededEvent implements Serializable {
     public void setUserEmail(String userEmail) { this.userEmail = userEmail; }
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
-    public Double getLimitAmount() { return limitAmount; }
-    public void setLimitAmount(Double limitAmount) { this.limitAmount = limitAmount; }
-    public Double getSpentAmount() { return spentAmount; }
-    public void setSpentAmount(Double spentAmount) { this.spentAmount = spentAmount; }
+    public BigDecimal getLimitAmount() { return limitAmount; }
+    public void setLimitAmount(BigDecimal limitAmount) { this.limitAmount = limitAmount; }
+    public BigDecimal getSpentAmount() { return spentAmount; }
+    public void setSpentAmount(BigDecimal spentAmount) { this.spentAmount = spentAmount; }
     public Integer getMonth() { return month; }
     public void setMonth(Integer month) { this.month = month; }
     public Integer getYear() { return year; }

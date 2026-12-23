@@ -10,7 +10,7 @@ export interface AuthResponse {
   token?: string;
   accessToken?: string;
   tokenType?: string;
-  refreshToken: string;
+  sessionId?: string;
   user?: User;
   /** Demo / legacy flat fields */
   userId?: number;

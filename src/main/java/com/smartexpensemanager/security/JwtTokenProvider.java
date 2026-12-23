@@ -34,19 +34,25 @@ public class JwtTokenProvider {
 
     public String generateToken(Authentication authentication) {
         UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
-        return generateTokenFromUserId(userPrincipal.getId(), userPrincipal.getEmail());
+        return generateTokenFromUserId(userPrincipal.getId(), userPrincipal.getEmail(), java.util.UUID.randomUUID().toString());
     }
 
-    public String generateTokenFromUserId(Long userId, String email) {
+    public String generateTokenFromUserId(Long userId, String email, String sessionId) {
         SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
 
         return Jwts.builder()
                 .subject(email)
                 .claim("userId", userId)
+                .claim("sid", sessionId)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
                 .signWith(key, Jwts.SIG.HS512)
                 .compact();
+    }
+
+    public Claims verifiedClaims(String token) {
+        return Jwts.parser().verifyWith(Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8)))
+                .build().parseSignedClaims(token).getPayload();
     }
 
     public Long getUserIdFromJWT(String token) {

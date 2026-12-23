@@ -13,7 +13,17 @@ public class RefreshToken {
     @Column(nullable = false, unique = true)
     private String token;
 
-    @OneToOne
+    @Column(name = "session_id", unique = true, length = 36)
+    private String sessionId = java.util.UUID.randomUUID().toString();
+
+    @Transient
+    private String issuedSecret;
+
+    public String getSessionId() { return sessionId; }
+    public String getIssuedSecret() { return issuedSecret; }
+    public void setIssuedSecret(String value) { issuedSecret = value; }
+
+    @ManyToOne
     @JoinColumn(name = "user_id", referencedColumnName = "id", nullable = false)
     private User user;
 
