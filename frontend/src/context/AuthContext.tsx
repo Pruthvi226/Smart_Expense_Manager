@@ -57,13 +57,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const persistUser = (next: User | null) => {
     setUser(next);
-    if (isDemoMode()) {
-      if (next) sessionStorage.setItem('sem_demo_user', JSON.stringify(next));
-      else sessionStorage.removeItem('sem_demo_user');
-      return;
-    }
-    if (next) sessionStorage.setItem(isDemoMode() ? 'sem_demo_user' : 'sem_user', JSON.stringify(next));
-    else sessionStorage.removeItem('sem_user');
+    const key = isDemoMode() ? 'sem_demo_user' : 'sem_user';
+    if (next) sessionStorage.setItem(key, JSON.stringify(next));
+    else sessionStorage.removeItem(key);
   };
 
   const login = useCallback((authData: AuthResponse) => {

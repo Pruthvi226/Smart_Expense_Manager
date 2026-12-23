@@ -75,7 +75,10 @@ public class IdempotencyFilter extends OncePerRequestFilter {
 
         // The unique insert, application write and replay body commit together.
         // A competing insert waits for commit or rollback in the database.
-        var tx = transactions.getTransaction(new DefaultTransactionDefinition());
+        // READ_COMMITTED avoids gap locks on an absent key during expiry cleanup in InnoDB.
+        var definition = new DefaultTransactionDefinition();
+        definition.setIsolationLevel(DefaultTransactionDefinition.ISOLATION_READ_COMMITTED);
+        var tx = transactions.getTransaction(definition);
         try {
             IdempotencyKey reservation;
             try {

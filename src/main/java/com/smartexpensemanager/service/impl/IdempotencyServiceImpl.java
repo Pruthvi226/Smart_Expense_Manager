@@ -1,7 +1,5 @@
 package com.smartexpensemanager.service.impl;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import com.smartexpensemanager.entity.IdempotencyKey;
 import com.smartexpensemanager.repository.IdempotencyKeyRepository;
@@ -23,7 +21,6 @@ public class IdempotencyServiceImpl implements IdempotencyService {
         this.idempotencyKeyRepository = idempotencyKeyRepository;
     }
 
-    private static final Logger log = LoggerFactory.getLogger(IdempotencyServiceImpl.class);
 
     private final IdempotencyKeyRepository idempotencyKeyRepository;
 

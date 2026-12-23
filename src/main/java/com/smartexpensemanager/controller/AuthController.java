@@ -31,14 +31,16 @@ public class AuthController {
 
     @org.springframework.beans.factory.annotation.Value("${app.secure-cookie:true}")
     private boolean secureCookie = true;
+    @org.springframework.beans.factory.annotation.Value("${app.partitioned-cookie:false}")
+    private boolean partitioned;
     @org.springframework.beans.factory.annotation.Value("${app.jwtRefreshExpirationMs:604800000}")
     private long lifetimeMs = 604800000;
 
     private <T> ResponseEntity<T> reply(HttpStatus status, T body, String secret) {
         var cookie = org.springframework.http.ResponseCookie.from("sem_refresh", secret)
-                .httpOnly(true).secure(secureCookie).sameSite("Strict").path("/api/")
+                .httpOnly(true).secure(secureCookie || partitioned).sameSite(partitioned ? "None" : "Strict").path("/api/")
                 .maxAge(secret.isEmpty() ? 0 : lifetimeMs / 1000).build();
-        return ResponseEntity.status(status).header("Set-Cookie", cookie.toString())
+        return ResponseEntity.status(status).header("Set-Cookie", cookie.toString() + (partitioned ? "; Partitioned" : ""))
                 .header("Cache-Control", "no-store").body(body);
     }
 

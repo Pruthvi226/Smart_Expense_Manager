@@ -283,4 +283,29 @@ class ApplicationIntegrationTest {
         assertThat(outbox.count()).isEqualTo(before + 1);
         assertThat(cache.get(id)).isNull();
     }
+
+    @Test void relayRetainsFailedDeliveryAndReusesEventId() throws Exception {
+        @SuppressWarnings("unchecked")
+        org.springframework.kafka.core.KafkaTemplate<String, Object> broker =
+                org.mockito.Mockito.mock(org.springframework.kafka.core.KafkaTemplate.class);
+        var relay = new com.smartexpensemanager.kafka.OutboxRelay(outbox, broker, transactions, json);
+        var producer = new KafkaProducerService(event -> {}, outbox, json, true);
+        producer.publishExpenseCreated(new ExpenseCreatedEvent(2L, 9L, "Tea", "Food",
+                new java.math.BigDecimal("1234567890.09"), "2026-01-01"));
+        var ids = new java.util.ArrayList<String>();
+        org.mockito.Mockito.when(broker.send(org.mockito.ArgumentMatchers
+                .<org.apache.kafka.clients.producer.ProducerRecord<String, Object>>any())).thenAnswer(call -> {
+            org.apache.kafka.clients.producer.ProducerRecord<String, Object> record = call.getArgument(0);
+            ids.add(new String(record.headers().lastHeader("event-id").value(), java.nio.charset.StandardCharsets.UTF_8));
+            if (ids.size() == 1) return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException());
+            return java.util.concurrent.CompletableFuture.completedFuture(null);
+        });
+        relay.drain();
+        assertThat(outbox.count()).isPositive();
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
+            relay.drain();
+            assertThat(outbox.count()).isZero();
+        });
+        assertThat(java.util.Collections.frequency(ids, ids.getFirst())).isEqualTo(2);
+    }
 }

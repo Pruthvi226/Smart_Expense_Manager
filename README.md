@@ -59,7 +59,7 @@ The insights engine uses local rules; it does not call an external AI provider. 
 
 ## Upgrade to schema V5
 
-Back up MySQL and release the frontend and API together over same-site HTTPS. Flyway adds the session identifier and outbox. Earlier JWTs lack a session identifier, so existing users must sign in again. Prefer a same-origin reverse proxy for /api/. Cross-site hosting cannot use the Strict refresh cookie.
+Back up MySQL and release the frontend and API together over same-site HTTPS. Flyway adds the session identifier and outbox. Earlier JWTs lack a session identifier, so existing users must sign in again. Prefer a same-origin reverse proxy for /api/. The cloud-free profile used for Pages and Render sets SameSite=None, Secure and Partitioned. Browser policies that block cross-site cookies may still require a new login. Other profiles use SameSite=Strict.
 
 Login and registration return a bearer token and sessionId. Keep the bearer token in memory. The server sets a rotating HttpOnly refresh cookie scoped to /api/ with Secure enabled outside local development. Send a credentialed POST to /api/v1/auth/refresh with X-Session-Id from the login response. No refresh token is returned in JSON. Each sign-in has its own session. A successful authenticated POST to /api/v1/auth/logout revokes that session immediately. Password reset invalidates all sessions. Every authenticated request checks live session and account state through a database projection. Only password-free principal objects are cached.
 
