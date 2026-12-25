@@ -38,7 +38,7 @@ db = connection()
 cache = redis.Redis(host=host, port=16379, socket_timeout=3)
 
 
-def query(sql, args=()):
+def query(sql, args=None):
     with db.cursor() as cur:
         cur.execute(sql, args)
         return cur.fetchall()
