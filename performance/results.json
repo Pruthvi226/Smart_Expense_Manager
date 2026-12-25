@@ -1,0 +1,65 @@
+{
+  "seed": {
+    "users": 100,
+    "expenses": 100000,
+    "mysql": "8.0.46",
+    "redis": "7.4.12",
+    "commit": "bcbb0c7c1fa6d017c9b9118f926e39f6ae00f950"
+  },
+  "reads": {
+    "clients": 100,
+    "valid": 10000,
+    "failures": {},
+    "seconds": 10.982,
+    "valid_per_sec": 910.61,
+    "p50_ms": 94.158,
+    "p95_ms": 245.827,
+    "p99_ms": 338.304
+  },
+  "index": {
+    "plans": [
+      "idx_expenses_user_id",
+      "idx_expenses_user_date"
+    ],
+    "pairs": 100,
+    "without_composite": {
+      "p50_ms": 0.849,
+      "p95_ms": 1.359,
+      "p99_ms": 1.385
+    },
+    "normal": {
+      "p50_ms": 0.282,
+      "p95_ms": 0.487,
+      "p99_ms": 0.522
+    }
+  },
+  "dashboard": {
+    "pairs": 100,
+    "forced_miss": {
+      "p50_ms": 22.119,
+      "p95_ms": 29.565,
+      "p99_ms": 30.421
+    },
+    "warm_hit": {
+      "p50_ms": 3.439,
+      "p95_ms": 5.925,
+      "p99_ms": 9.094
+    }
+  },
+  "replay": {
+    "submissions": 1100,
+    "additional": 1000,
+    "clients": 11,
+    "rows": 100,
+    "owners": 100,
+    "correct": 1100
+  },
+  "recovery": {
+    "offline": "HTTP 401",
+    "seconds_from_start": 2.14,
+    "attempts": 1
+  },
+  "finished": {
+    "failed_stages": []
+  }
+}
