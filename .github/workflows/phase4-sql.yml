@@ -1,0 +1,33 @@
+name: Phase 4 isolated MySQL comparisons
+on:
+  push:
+    branches: ['bench/phase4-dashboard-20261226']
+    paths: ['performance/sql_compare.py', '.github/workflows/phase4-sql.yml']
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test alternative query shapes on a disposable schema
+        run: |
+          set -eu
+          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          docker run -d --name sqltest -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE=probe -p 127.0.0.1:13306:3306 mysql:8.0
+          python -m venv /tmp/benchpy
+          /tmp/benchpy/bin/pip -q install 'pymysql[rsa]==1.1.2'
+          for i in {1..60}; do
+            docker exec sqltest mysqladmin ping -h127.0.0.1 --silent && break
+            sleep 1
+          done
+          for schema in src/main/resources/db/migration/V{1,2}__*.sql; do
+            docker exec -i sqltest sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot probe' < "$schema"
+          done
+          /tmp/benchpy/bin/python -u performance/sql_compare.py
+      - if: always()
+        run: docker rm -fv sqltest || true
