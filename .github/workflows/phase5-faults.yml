@@ -1,0 +1,82 @@
+name: Phase 5 isolated fault checks
+on:
+  push:
+    branches: ['bench/phase5-reliability-20261226']
+    paths: ['performance/faults.py', '.github/workflows/phase5-faults.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:13306/sem_bench?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_PROFILES_ACTIVE: benchmark
+      SERVER_ADDRESS: 127.0.0.1
+      SERVER_PORT: '18080'
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '16379'
+      SPRING_KAFKA_ENABLED: 'false'
+      APP_MAIL_ENABLED: 'false'
+      SPRING_MAIL_HOST: 127.0.0.1
+      SPRING_AUTOCONFIGURE_EXCLUDE: org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+      HIKARI_CONNECTION_TIMEOUT: '3000'
+      SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT: '3000'
+      LOGGING_LEVEL_ROOT: WARN
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Create disposable loopback services
+        run: |
+          set -eu
+          dbpass=$(openssl rand -hex 16)
+          echo "::add-mask::$dbpass"
+          echo "SPRING_DATASOURCE_PASSWORD=$dbpass" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
+          docker run -d --name sem-bench-mysql -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD="$dbpass" -e MYSQL_DATABASE=sem_bench mysql:8.0
+          docker run -d --name sem-bench-redis -p 127.0.0.1:16379:6379 redis:7-alpine
+          python -m venv /tmp/benchpy
+          /tmp/benchpy/bin/pip -q install 'pymysql[rsa]==1.1.2' 'redis==5.2.1' 'psutil==7.2.2'
+          nproc
+          free -m
+      - name: Build candidate backend
+        run: mvn -B -ntp -DskipTests package
+      - name: Check financial invariants and restart disposable services
+        run: |
+          set -eu
+          ulimit -Sn 8192
+          export MYSQL_PID=$(docker inspect -f "{{.State.Pid}}" sem-bench-mysql)
+          export REDIS_PID=$(docker inspect -f "{{.State.Pid}}" sem-bench-redis)
+          java -Xmx900m -jar target/smart-expense-manager-3.0.0.jar --logging.level.com.smartexpensemanager=WARN > /tmp/sem.log 2>&1 &
+          export JAVA_PID=$!
+          pid=$JAVA_PID
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..90}; do
+            kill -0 "$pid" || exit 1
+            if curl -fs --max-time 3 http://127.0.0.1:18080/actuator/health/readiness; then break; fi
+            sleep 1
+          done
+          echo
+          /tmp/benchpy/bin/python -u performance/faults.py
+      - if: failure()
+        run: |
+          grep -Ei 'Exception|ERROR|Caused by|failed to start|Description:|required a bean' /tmp/sem.log | grep -Eiv 'password|token|secret|authorization' | cut -c1-260 | tail -30 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fault-evidence
+          path: |
+            results.json
+
+          if-no-files-found: ignore
+          retention-days: 14
+      - if: always()
+        run: docker rm -fv sem-bench-mysql sem-bench-redis || true
