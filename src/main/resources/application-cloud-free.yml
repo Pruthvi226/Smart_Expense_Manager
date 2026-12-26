@@ -19,6 +19,7 @@ server:
       max: 40
       min-spare: 4
 app:
+  account-rate-limit: true
   partitioned-cookie: true
   public-base-url: ${APP_PUBLIC_BASE_URL:${RENDER_EXTERNAL_URL:}}
   mail:

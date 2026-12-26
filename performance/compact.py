@@ -2,7 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from http.client import HTTPConnection
-from time import perf_counter
+from time import perf_counter, sleep
 from threading import Barrier
 from math import ceil
 import secrets
@@ -59,13 +59,19 @@ with ThreadPoolExecutor(users) as pool:
     elapsed = perf_counter() - start
 print("CHECK proxy", len(samples), "requests", round(len(samples)/elapsed, 2), "req/s",
       "p50/95/99 ms", [round(samples[ceil(p*len(samples))-1], 2) for p in (.5,.95,.99)])
-for i in range(30):
-    code, _ = request(prefix + "dashboard/summary", tokens[i % users], expected=(200,429))
-    if code == 429:
-        print("CHECK first throttle at aggregate request", 85+i)
-        break
-else:
-    print("CHECK no throttle within sample")
+# Cross 100 aggregate calls. Keep the probe under the independent edge limit.
+for _ in range(3):
+    for token in tokens:
+        sleep(.03)
+        request(prefix + "dashboard/summary", token)
+print("CHECK 120 aggregate calls without cross-account throttle")
+for _ in range(100 - 6 - 3):
+    sleep(.03)
+    request(prefix + "dashboard/summary", tokens[0])
+request(prefix + "dashboard/summary", tokens[0], expected=(429,))
+other = request(prefix + "dashboard/summary", tokens[1])[1]
+assert json.loads(other)["totalExpenses"] == 2
+print("CHECK account A throttled at 101, account B still correct")
 assert json.loads(request("/actuator/health/readiness")[1])["status"] == "UP"
 metrics = request("/actuator/prometheus", port=8080)[1].decode()
 print("CHECK counters", [line for line in metrics.splitlines() if line.startswith("sem_expense")])

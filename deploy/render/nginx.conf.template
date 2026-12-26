@@ -12,6 +12,9 @@ http {
     fastcgi_temp_path /tmp/nginx-fastcgi;
     uwsgi_temp_path /tmp/nginx-uwsgi;
     scgi_temp_path /tmp/nginx-scgi;
+    # Bound aggregate work before authentication, independent of client-supplied headers.
+    limit_req_zone $server_name zone=api_edge:1m rate=50r/s;
+    limit_req_status 429;
     sendfile on;
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
@@ -26,6 +29,7 @@ http {
         location / { expires -1; try_files $uri $uri/ /index.html; }
         location /assets/ { expires 1y; try_files $uri =404; }
         location /api/ {
+            limit_req zone=api_edge burst=100 nodelay;
             proxy_pass http://127.0.0.1:8080;
             proxy_set_header Host $host;
             proxy_set_header Authorization $http_authorization;

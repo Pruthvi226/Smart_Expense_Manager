@@ -41,6 +41,9 @@ public class SecurityConfig {
     @org.springframework.beans.factory.annotation.Value("${app.allow-network-scrape:false}")
     private boolean allowNetworkScrape;
 
+    @org.springframework.beans.factory.annotation.Value("${app.account-rate-limit:false}")
+    private boolean accountRateLimit;
+
     private final CorrelationIdFilter correlationIdFilter;
     private final IdempotencyFilter idempotencyFilter;
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,https://pruthvi226.github.io}")
@@ -121,9 +124,14 @@ public class SecurityConfig {
                     response.getWriter().write("{\"status\":403,\"message\":\"You do not have permission to perform this action.\"}");
                 }))
             .addFilterBefore(correlationIdFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class)
-            .addFilterAfter(idempotencyFilter, JwtAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
+        if (accountRateLimit) {
+            http.addFilterAfter(rateLimitingFilter, JwtAuthenticationFilter.class)
+                .addFilterAfter(idempotencyFilter, RateLimitingFilter.class);
+        } else {
+            http.addFilterBefore(rateLimitingFilter, JwtAuthenticationFilter.class)
+                .addFilterAfter(idempotencyFilter, JwtAuthenticationFilter.class);
+        }
 
         return http.build();
     }

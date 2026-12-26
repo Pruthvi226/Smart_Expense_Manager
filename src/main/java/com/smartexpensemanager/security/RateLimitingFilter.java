@@ -1,7 +1,6 @@
 package com.smartexpensemanager.security;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -20,7 +19,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Component
 public class RateLimitingFilter extends OncePerRequestFilter {
 
-    private static final Logger log = LoggerFactory.getLogger(RateLimitingFilter.class);
 
     private static final int MAX_REQUESTS_PER_MINUTE = 100;
     private final Map<String, RequestCounter> requestCounts = new ConcurrentHashMap<>();
@@ -40,10 +38,10 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
-        String clientIp = getClientIp(request);
+        String bucket = bucketFor(request);
         long currentTime = System.currentTimeMillis();
 
-        RequestCounter counter = requestCounts.compute(clientIp, (key, existing) -> {
+        RequestCounter counter = requestCounts.compute(bucket, (key, existing) -> {
             if (existing == null || (currentTime - existing.startTime) > 60000) {
                 return new RequestCounter(currentTime, new AtomicInteger(1));
             } else {
@@ -53,7 +51,6 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         });
 
         if (counter.count.get() > MAX_REQUESTS_PER_MINUTE) {
-            log.warn("Rate limit exceeded for IP: {}", clientIp);
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setHeader("Retry-After", "60");
             response.setHeader("X-RateLimit-Limit", String.valueOf(MAX_REQUESTS_PER_MINUTE));
@@ -66,9 +63,15 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private String getClientIp(HttpServletRequest request) {
-        // Only the server's explicitly configured trusted proxy processing may change this.
-        return request.getRemoteAddr();
+    private String bucketFor(HttpServletRequest request) {
+        // Only a verified principal may establish a user bucket. Authentication
+        // endpoints keep the connection limit even if a bearer token is supplied.
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof UserPrincipal user
+                && user.getId() != null && !request.getRequestURI().contains("/auth/")) {
+            return "user:" + user.getId();
+        }
+        return "ip:" + request.getRemoteAddr();
     }
 
     private static class RequestCounter {
