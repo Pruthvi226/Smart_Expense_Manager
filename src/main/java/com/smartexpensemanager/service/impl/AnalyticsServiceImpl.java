@@ -10,9 +10,9 @@ import com.smartexpensemanager.repository.ExpenseRepository;
 import com.smartexpensemanager.repository.IncomeRepository;
 import com.smartexpensemanager.repository.UserRepository;
 import com.smartexpensemanager.service.AnalyticsService;
-import org.springframework.cache.annotation.Cacheable;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Service;
+import com.smartexpensemanager.service.FinancialCache;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -23,7 +23,10 @@ import java.util.*;
 @Service
 public class AnalyticsServiceImpl implements AnalyticsService {
 
-    public AnalyticsServiceImpl(UserRepository userRepository, ExpenseRepository expenseRepository, IncomeRepository incomeRepository, MeterRegistry meterRegistry) {
+    private final FinancialCache financialCache;
+
+    public AnalyticsServiceImpl(FinancialCache financialCache, UserRepository userRepository, ExpenseRepository expenseRepository, IncomeRepository incomeRepository, MeterRegistry meterRegistry) {
+        this.financialCache = financialCache;
         this.userRepository = userRepository;
         this.expenseRepository = expenseRepository;
         this.incomeRepository = incomeRepository;
@@ -39,8 +42,11 @@ public class AnalyticsServiceImpl implements AnalyticsService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "analytics", key = "#userId + '-' + #months", unless = "#result == null")
     public AnalyticsResponse getAnalytics(Long userId, Integer months) {
+        return financialCache.read(userId, "analytics:" + months, AnalyticsResponse.class, () -> calculate(userId, months));
+    }
+
+    private AnalyticsResponse calculate(Long userId, Integer months) {
         io.micrometer.core.instrument.Timer.Sample timer = io.micrometer.core.instrument.Timer.start(meterRegistry);
         if (months == null || months <= 0) {
             months = 6;

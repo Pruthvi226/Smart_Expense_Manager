@@ -40,6 +40,8 @@ public class BudgetGreyboxTest {
     @Mock
     private KafkaProducerService kafkaProducerService;
 
+    @Mock private FinancialCache financialCache;
+
     @InjectMocks
     private BudgetServiceImpl budgetService;
 

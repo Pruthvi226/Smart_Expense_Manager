@@ -31,7 +31,7 @@ management:
       show-details: never
       group:
         readiness:
-          include: readinessState,db,redis
+          include: readinessState,db
   endpoints:
     web:
       exposure:

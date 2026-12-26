@@ -41,9 +41,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         String method = request.getMethod();
 
         // Never store login secrets, logout responses or administrative operations.
-        if (!request.getRequestURI().substring(request.getContextPath().length()).matches("/api/(v1/)?(expenses|incomes|budgets|accounts|goals|recurring|categories)(/.*)?")
+        if (!request.getRequestURI().substring(request.getContextPath().length()).matches("/api/(v1/)?(expenses|incomes|budgets|accounts|goals|recurring|categories|planning)(/.*)?")
                 || keyHeader == null || keyHeader.isBlank()
-                || !("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method))) {
+                || !("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method) || "PATCH".equalsIgnoreCase(method))) {
             filterChain.doFilter(request, response);
             return;
         }

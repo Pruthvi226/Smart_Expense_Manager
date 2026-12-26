@@ -26,17 +26,12 @@ class FinancialPlanningServiceTest {
     void rejectsTransferWhenSourceAccountHasInsufficientFunds() {
         FinancialPlanningService service = new FinancialPlanningService(jdbcTemplate);
         AccountTransferRequest request = new AccountTransferRequest(
-                10L, 20L, new BigDecimal("500.00"), LocalDate.now(), "test", "key-1");
+                10L, 20L, new BigDecimal("500.00"), LocalDate.now(), "test", null);
 
-        when(jdbcTemplate.queryForObject(
-                contains("FROM account_transfers"), eq(Integer.class), eq(42L), eq("key-1")))
-                .thenReturn(0);
-        when(jdbcTemplate.queryForObject(
-                contains("FROM accounts"), eq(BigDecimal.class), eq(10L), eq(42L)))
-                .thenReturn(new BigDecimal("100.00"));
-        when(jdbcTemplate.queryForObject(
-                contains("FROM accounts"), eq(BigDecimal.class), eq(20L), eq(42L)))
-                .thenReturn(new BigDecimal("200.00"));
+        when(jdbcTemplate.queryForList(contains("FOR UPDATE"), eq(BigDecimal.class), eq(10L), eq(42L)))
+                .thenReturn(java.util.List.of(new BigDecimal("100.00")));
+        when(jdbcTemplate.queryForList(contains("FOR UPDATE"), eq(BigDecimal.class), eq(20L), eq(42L)))
+                .thenReturn(java.util.List.of(new BigDecimal("200.00")));
 
         assertThrows(IllegalArgumentException.class, () -> service.transfer(42L, request));
     }

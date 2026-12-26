@@ -40,6 +40,8 @@ class ExpenseServiceTest {
     @Mock
     private KafkaProducerService kafkaProducerService;
 
+    @Mock private FinancialCache financialCache;
+
     @InjectMocks
     private ExpenseServiceImpl expenseService;
 

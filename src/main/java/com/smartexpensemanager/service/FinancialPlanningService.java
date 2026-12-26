@@ -2,6 +2,8 @@ package com.smartexpensemanager.service;
 
 import com.smartexpensemanager.dto.request.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import com.smartexpensemanager.exception.IdempotencyException;
+import com.smartexpensemanager.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,32 +33,49 @@ public class FinancialPlanningService {
                 userId, request.name(), request.type().toUpperCase(), opening, opening, request.institution());
     }
 
+    private BigDecimal lockAccount(Long userId, Long accountId) {
+        var balances = jdbcTemplate.queryForList(
+                "SELECT current_balance FROM accounts WHERE id = ? AND user_id = ? AND is_active = TRUE FOR UPDATE",
+                BigDecimal.class, accountId, userId);
+        if (balances.isEmpty()) throw new ResourceNotFoundException("Account not found");
+        return balances.get(0);
+    }
+
     @Transactional
     public void transfer(Long userId, AccountTransferRequest request) {
         if (request.fromAccountId().equals(request.toAccountId())) {
             throw new IllegalArgumentException("Source and destination accounts must be different");
         }
+        BigDecimal amount = request.amount().setScale(2, java.math.RoundingMode.HALF_UP);
+        if (amount.signum() <= 0) throw new IllegalArgumentException("Invalid transfer amount");
+        // Both directions take the same locks in the same order, including headerless transfers.
+        long low = Math.min(request.fromAccountId(), request.toAccountId());
+        long high = Math.max(request.fromAccountId(), request.toAccountId());
+        BigDecimal first = lockAccount(userId, low);
+        BigDecimal second = lockAccount(userId, high);
         if (request.idempotencyKey() != null) {
-            Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM account_transfers WHERE user_id = ? AND idempotency_key = ?",
-                    Integer.class, userId, request.idempotencyKey());
-            if (count != null && count > 0) {
+            if (request.idempotencyKey().isBlank()) throw new IllegalArgumentException("Empty transfer key");
+            var matches = jdbcTemplate.query(
+                    "SELECT from_account_id, to_account_id, amount, transfer_date, note FROM account_transfers " +
+                    "WHERE user_id = ? AND idempotency_key = ? FOR UPDATE",
+                    (rs, i) -> rs.getLong(1) == request.fromAccountId() && rs.getLong(2) == request.toAccountId()
+                            && amount.compareTo(rs.getBigDecimal(3)) == 0
+                            && (request.transferDate() == null || request.transferDate().equals(rs.getDate(4).toLocalDate()))
+                            && java.util.Objects.equals(request.note(), rs.getString(5)),
+                    userId, request.idempotencyKey());
+            if (!matches.isEmpty()) {
+                if (!matches.get(0)) throw new IdempotencyException("Transfer key already used with different details");
                 return;
             }
         }
-        BigDecimal amount = request.amount().setScale(2, java.math.RoundingMode.HALF_UP);
-        BigDecimal fromBalance = jdbcTemplate.queryForObject(
-                "SELECT current_balance FROM accounts WHERE id = ? AND user_id = ?", BigDecimal.class,
-                request.fromAccountId(), userId);
-        jdbcTemplate.queryForObject("SELECT current_balance FROM accounts WHERE id = ? AND user_id = ?", BigDecimal.class,
-                request.toAccountId(), userId);
-        if (fromBalance.compareTo(amount) < 0) {
-            throw new IllegalArgumentException("Insufficient account balance");
-        }
-        jdbcTemplate.update("UPDATE accounts SET current_balance = current_balance - ? WHERE id = ? AND user_id = ?",
-                amount, request.fromAccountId(), userId);
-        jdbcTemplate.update("UPDATE accounts SET current_balance = current_balance + ? WHERE id = ? AND user_id = ?",
-                amount, request.toAccountId(), userId);
+        BigDecimal source = request.fromAccountId() == low ? first : second;
+        if (source.compareTo(amount) < 0) throw new IllegalArgumentException("Insufficient account balance");
+        int debited = jdbcTemplate.update("UPDATE accounts SET current_balance = current_balance - ?, version = version + 1 " +
+                "WHERE id = ? AND user_id = ? AND current_balance >= ?", amount, request.fromAccountId(), userId, amount);
+        if (debited != 1) throw new IllegalArgumentException("Insufficient account balance");
+        int credited = jdbcTemplate.update("UPDATE accounts SET current_balance = current_balance + ?, version = version + 1 " +
+                "WHERE id = ? AND user_id = ?", amount, request.toAccountId(), userId);
+        if (credited != 1) throw new ResourceNotFoundException("Account not found");
         jdbcTemplate.update(
                 "INSERT INTO account_transfers (user_id, from_account_id, to_account_id, amount, transfer_date, note, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 userId, request.fromAccountId(), request.toAccountId(), amount,
@@ -101,7 +120,9 @@ public class FinancialPlanningService {
                 userId);
     }
 
+    @Transactional
     public void createRecurring(Long userId, RecurringRequest request) {
+        if (request.accountId() != null) lockAccount(userId, request.accountId());
         jdbcTemplate.update(
                 "INSERT INTO recurring_transactions (user_id, name, type, amount, category, frequency, next_run_date, account_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 userId, request.name(), request.type().toUpperCase(),

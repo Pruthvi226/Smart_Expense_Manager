@@ -1,5 +1,6 @@
 package com.smartexpensemanager.security;
 
+import com.smartexpensemanager.exception.DependencyFailure;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,10 +46,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             }
         } catch (Exception ex) {
+            if (DependencyFailure.unavailable(ex)) {
+                DependencyFailure.respond(response);
+                return;
+            }
             log.debug("Authentication rejected ({})", ex.getClass().getSimpleName());
         }
 
-        filterChain.doFilter(request, response);
+        try {
+            filterChain.doFilter(request, response);
+        } catch (RuntimeException | ServletException ex) {
+            if (response.isCommitted() || !DependencyFailure.unavailable(ex)) throw ex;
+            DependencyFailure.respond(response);
+        }
     }
 
     private String getJwtFromRequest(HttpServletRequest request) {

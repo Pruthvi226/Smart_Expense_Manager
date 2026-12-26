@@ -15,9 +15,9 @@ import com.smartexpensemanager.repository.ExpenseRepository;
 import com.smartexpensemanager.repository.IncomeRepository;
 import com.smartexpensemanager.repository.UserRepository;
 import com.smartexpensemanager.service.DashboardService;
-import org.springframework.cache.annotation.Cacheable;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Service;
+import com.smartexpensemanager.service.FinancialCache;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -31,7 +31,10 @@ import java.util.stream.Collectors;
 @Service
 public class DashboardServiceImpl implements DashboardService {
 
-    public DashboardServiceImpl(UserRepository userRepository, ExpenseRepository expenseRepository, IncomeRepository incomeRepository, BudgetRepository budgetRepository, MeterRegistry meterRegistry) {
+    private final FinancialCache financialCache;
+
+    public DashboardServiceImpl(FinancialCache financialCache, UserRepository userRepository, ExpenseRepository expenseRepository, IncomeRepository incomeRepository, BudgetRepository budgetRepository, MeterRegistry meterRegistry) {
+        this.financialCache = financialCache;
         this.userRepository = userRepository;
         this.expenseRepository = expenseRepository;
         this.incomeRepository = incomeRepository;
@@ -58,8 +61,11 @@ public class DashboardServiceImpl implements DashboardService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "dashboard", key = "#userId", unless = "#result == null")
     public DashboardSummaryResponse getDashboardSummary(Long userId) {
+        return financialCache.read(userId, "dashboard", DashboardSummaryResponse.class, () -> calculate(userId));
+    }
+
+    private DashboardSummaryResponse calculate(Long userId) {
         io.micrometer.core.instrument.Timer.Sample timer = io.micrometer.core.instrument.Timer.start(meterRegistry);
         log.info("Calculating Dashboard summary (Cache miss for userId: {})", userId);
         User user = userRepository.findById(userId)

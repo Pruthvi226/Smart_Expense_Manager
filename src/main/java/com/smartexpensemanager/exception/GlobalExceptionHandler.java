@@ -148,6 +148,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGlobalException(Exception ex, HttpServletRequest request) {
+        if (DependencyFailure.unavailable(ex)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header("Retry-After", "2")
+                    .body(ErrorResponse.builder().timestamp(LocalDateTime.now()).status(503)
+                            .error("Service Unavailable").message("Service temporarily unavailable")
+                            .path(request.getRequestURI()).build());
+        }
         log.error("Unhandled exception on path {}: ", request.getRequestURI(), ex);
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())

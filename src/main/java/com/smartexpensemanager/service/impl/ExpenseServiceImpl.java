@@ -22,11 +22,11 @@ import com.smartexpensemanager.service.ExpenseService;
 import io.micrometer.core.instrument.MeterRegistry;
 
 import jakarta.persistence.criteria.Predicate;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import com.smartexpensemanager.service.FinancialCache;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -46,10 +46,13 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final KafkaProducerService kafkaProducerService;
     private final MeterRegistry meterRegistry;
 
-    public ExpenseServiceImpl(ExpenseRepository expenseRepository, UserRepository userRepository,
+    private final FinancialCache financialCache;
+
+    public ExpenseServiceImpl(FinancialCache financialCache, ExpenseRepository expenseRepository, UserRepository userRepository,
                               BudgetRepository budgetRepository, KafkaProducerService kafkaProducerService,
                               MeterRegistry meterRegistry) {
         this.expenseRepository = expenseRepository;
+        this.financialCache = financialCache;
         this.userRepository = userRepository;
         this.budgetRepository = budgetRepository;
         this.kafkaProducerService = kafkaProducerService;
@@ -58,8 +61,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "dashboard", key = "#userId")
     public ExpenseResponse createExpense(Long userId, ExpenseRequest request) {
+        financialCache.invalidateAfterCommit(userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
 
@@ -89,8 +92,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "dashboard", key = "#userId")
     public ExpenseResponse updateExpense(Long userId, Long expenseId, ExpenseRequest request) {
+        financialCache.invalidateAfterCommit(userId);
         Expense expense = expenseRepository.findById(expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense", "id", expenseId));
 
@@ -121,8 +124,8 @@ public class ExpenseServiceImpl implements ExpenseService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "dashboard", key = "#userId")
     public void deleteExpense(Long userId, Long expenseId) {
+        financialCache.invalidateAfterCommit(userId);
         Expense expense = expenseRepository.findById(expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense", "id", expenseId));
 

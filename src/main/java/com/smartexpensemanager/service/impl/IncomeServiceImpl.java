@@ -9,17 +9,20 @@ import com.smartexpensemanager.exception.ResourceNotFoundException;
 import com.smartexpensemanager.repository.IncomeRepository;
 import com.smartexpensemanager.repository.UserRepository;
 import com.smartexpensemanager.service.IncomeService;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import com.smartexpensemanager.service.FinancialCache;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class IncomeServiceImpl implements IncomeService {
 
-    public IncomeServiceImpl(IncomeRepository incomeRepository, UserRepository userRepository) {
+    private final FinancialCache financialCache;
+
+    public IncomeServiceImpl(FinancialCache financialCache, IncomeRepository incomeRepository, UserRepository userRepository) {
         this.incomeRepository = incomeRepository;
+        this.financialCache = financialCache;
         this.userRepository = userRepository;
     }
 
@@ -28,8 +31,8 @@ public class IncomeServiceImpl implements IncomeService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "dashboard", key = "#userId")
     public IncomeResponse createIncome(Long userId, IncomeRequest request) {
+        financialCache.invalidateAfterCommit(userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
 
@@ -47,8 +50,8 @@ public class IncomeServiceImpl implements IncomeService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "dashboard", key = "#userId")
     public IncomeResponse updateIncome(Long userId, Long incomeId, IncomeRequest request) {
+        financialCache.invalidateAfterCommit(userId);
         Income income = incomeRepository.findById(incomeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Income", "id", incomeId));
 
@@ -67,8 +70,8 @@ public class IncomeServiceImpl implements IncomeService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "dashboard", key = "#userId")
     public void deleteIncome(Long userId, Long incomeId) {
+        financialCache.invalidateAfterCommit(userId);
         Income income = incomeRepository.findById(incomeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Income", "id", incomeId));
 
