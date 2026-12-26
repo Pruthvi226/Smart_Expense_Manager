@@ -15,7 +15,8 @@ jobs:
         order: ['base grouped', 'grouped base']
     timeout-minutes: 24
     env:
-      VUS: '500'
+      VUS: ${{ contains(github.event.head_commit.message, '[endpoints]') && '200' || '500' }}
+      MODE: ${{ contains(github.event.head_commit.message, '[endpoints]') && 'endpoints' || 'stress' }}
       SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:13306/sem_bench?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_PROFILES_ACTIVE: benchmark
@@ -42,7 +43,7 @@ jobs:
           cache: maven
       - uses: actions/checkout@v4
         with:
-          ref: f9efe1674023c5789da48e44b2c96b2967ebcdf5
+          ref: ${{ contains(github.event.head_commit.message, '[endpoints]') && '304cf691603aa86bee27d4d797518ca9036b0628' || 'f9efe1674023c5789da48e44b2c96b2967ebcdf5' }}
           path: control
           persist-credentials: false
       - name: Package both revisions
@@ -84,7 +85,7 @@ jobs:
             echo
             /tmp/benchpy/bin/python -u performance/compare.py
             mv results.json "measured/$VARIANT.json"
-            mv requests.csv.gz "measured/$VARIANT.csv.gz"
+            if [ -f requests.csv.gz ]; then mv requests.csv.gz "measured/$VARIANT.csv.gz"; fi
             kill "$JAVA_PID"
             wait "$JAVA_PID" || true
             trap - EXIT
@@ -94,7 +95,10 @@ jobs:
           import json
           a,b=(json.load(open('measured/'+n+'.json')) for n in ('base','grouped'))
           assert a['probe']['digest']==b['probe']['digest']
-          assert b['probe']['selects_per_pair']<a['probe']['selects_per_pair']
+          if 'multiple' in a:
+              assert b['multiple']['selects']<a['multiple']['selects']
+          else:
+              assert b['probe']['selects_per_pair']<a['probe']['selects_per_pair']
           PY
       - uses: actions/upload-artifact@v4
         if: always()

@@ -109,6 +109,48 @@ query('ANALYZE TABLE expenses')
 assert query('SELECT COUNT(*) FROM expenses')[0][0] == 1000*N
 report('fixture',expenses=1000*N,users=N,incomes=N,budgets=N)
 
+def endpoint_check():
+    import hashlib
+    reference=[]
+    def selects():
+        return int(query("SHOW GLOBAL STATUS LIKE 'Com_select'")[0][1])
+    for route in ('analytics','single','multiple'):
+        if route=='multiple':
+            with db.cursor() as cursor:
+                cursor.executemany('INSERT INTO budgets (user_id,category,month,year,limit_amount) VALUES (%s,%s,%s,%s,100000)',
+                    [(a['uid'],f'Other{j}',today.month,today.year) for a in users for j in range(9)])
+        path='analytics?months=6' if route=='analytics' else f'budgets?month={today.month}&year={today.year}'
+        times=[]
+        for k in range(200):
+            if k==100:
+                before=selects()
+            i=k%100
+            a=users[i]
+            c=client(7,i)
+            hdr={'Authorization':'Bearer '+a['token']}
+            if route=='analytics':
+                cache.delete(f"analytics::{a['uid']}-6")
+            data,ms,_=http_call(c,'GET',path,headers=hdr)
+            if route=='analytics':
+                assert cache.exists(f"analytics::{a['uid']}-6")
+                assert data['expenseHeatmap'][today.isoformat()]==3
+            else:
+                assert len(data)==(10 if route=='multiple' else 1)
+                prices={x['category']:x['spentAmount'] for x in data}
+                assert prices['Food']==sum(v[2] for v in expected[i].values() if v[4]>=today.replace(day=1))
+                assert all(v==0 for cat,v in prices.items() if cat!='Food')
+                data=sorted([{k:v for k,v in x.items() if k!='id'} for x in data],key=lambda x:x['category'])
+            if k>=100:
+                times.append(ms)
+                reference.append(data)
+            c.close()
+        report(route,selects=(selects()-before)/100,**summary(times))
+    report('probe',digest=hashlib.sha256(json.dumps(reference,sort_keys=True).encode()).hexdigest())
+
+if os.environ.get('MODE')=='endpoints':
+    endpoint_check()
+    raise SystemExit(0)
+
 def operation(c,i,k,op,rng):
     a = users[i]
     uid = a['uid']

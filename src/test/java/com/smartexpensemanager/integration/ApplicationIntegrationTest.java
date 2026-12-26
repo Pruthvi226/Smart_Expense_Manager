@@ -344,4 +344,28 @@ class ApplicationIntegrationTest {
         assertThat(result.getWeeklyTrend().get(6).getAmount()).isEqualByComparingTo("0.30");
         assertThat(result.getWeeklyTrend().get(0).getAmount()).isEqualByComparingTo("0");
     }
+    @Autowired com.smartexpensemanager.service.AnalyticsService analytics;
+    @Autowired com.smartexpensemanager.service.BudgetService budgets;
+
+    @Test void dailyCountsAndBudgetSumsAreScopedAndPreserveEmptyCategories() throws Exception {
+        long owner = register(email()).at("/user/id").asLong();
+        long other = register(email()).at("/user/id").asLong();
+        LocalDate date = LocalDate.now();
+        for (String category : java.util.List.of("Food", "Travel")) {
+            jdbc.update("INSERT INTO budgets(user_id, category, limit_amount, month, year, version, created_at) VALUES (?, ?, 100, ?, ?, 0, CURRENT_TIMESTAMP)",
+                    owner, category, date.getMonthValue(), date.getYear());
+        }
+        String sql = "INSERT INTO expenses(user_id, title, amount, category, expense_date, version, created_at) VALUES (?, 'Snack', ?, 'Food', ?, 0, CURRENT_TIMESTAMP)";
+        jdbc.update(sql, other, 500, date);
+        jdbc.update(sql, owner, 9, date);
+        jdbc.update(sql, owner, 12, date);
+        var analysis = analytics.getAnalytics(owner, 6);
+        assertThat(analysis.getExpenseHeatmap()).containsEntry(date.toString(), 2);
+        assertThat(analysis.getHighestSpendingDay().getAmount()).isEqualByComparingTo("21");
+        var list = budgets.getBudgets(owner, date.getMonthValue(), date.getYear());
+        assertThat(list).hasSize(2);
+        for (var budget : list) {
+            assertThat(budget.getSpentAmount()).isEqualByComparingTo(budget.getCategory().equals("Food") ? "21" : "0");
+        }
+    }
 }

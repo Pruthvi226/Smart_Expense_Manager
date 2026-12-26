@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 
@@ -73,7 +75,17 @@ public class BudgetServiceImpl implements BudgetService {
             budgets = budgetRepository.findByUser(user);
         }
 
-        return budgets.stream().map(this::mapToBudgetResponse).toList();
+        if (month == null || year == null || budgets.size() < 2) {
+            return budgets.stream().map(this::mapToBudgetResponse).toList();
+        }
+        LocalDate start = LocalDate.of(year, month, 1);
+        Map<Long, BigDecimal> totals = new HashMap<>();
+        for (Object[] row : budgetRepository.spendingByBudget(user, year, month, start,
+                start.plusMonths(1).minusDays(1))) {
+            totals.put((Long) row[0], (BigDecimal) row[1]);
+        }
+        return budgets.stream().map(b -> mapToBudgetResponse(b, totals.getOrDefault(b.getId(), BigDecimal.ZERO)))
+                .toList();
     }
 
     @Override
@@ -155,8 +167,10 @@ public class BudgetServiceImpl implements BudgetService {
         LocalDate end = start.plusMonths(1).minusDays(1);
         BigDecimal spent = expenseRepository.sumTotalByUserAndCategoryAndExpenseDateBetween(
                 budget.getUser(), budget.getCategory(), start, end);
-        if (spent == null) spent = BigDecimal.ZERO;
+        return mapToBudgetResponse(budget, spent == null ? BigDecimal.ZERO : spent);
+    }
 
+    private BudgetResponse mapToBudgetResponse(Budget budget, BigDecimal spent) {
         BigDecimal remaining = budget.getLimitAmount().subtract(spent);
 
         double utilization = 0.0;

@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.smartexpensemanager.dto.response.AnalyticsResponse;
-import com.smartexpensemanager.entity.Expense;
 import com.smartexpensemanager.entity.User;
 import com.smartexpensemanager.exception.ResourceNotFoundException;
 import com.smartexpensemanager.repository.ExpenseRepository;
@@ -53,15 +52,13 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         LocalDate endDate = LocalDate.now();
         LocalDate startDate = endDate.minusMonths(months);
 
-        List<Expense> expenses = expenseRepository.findByUserAndExpenseDateBetween(user, startDate, endDate);
-
-        // Daily spending calculations
+        // One result per active day. Keep the heatmap as a transaction count, not a sum.
         Map<LocalDate, BigDecimal> dailySpendingMap = new TreeMap<>();
         Map<String, Integer> heatmap = new HashMap<>();
-
-        for (Expense e : expenses) {
-            dailySpendingMap.merge(e.getExpenseDate(), e.getAmount(), BigDecimal::add);
-            heatmap.merge(e.getExpenseDate().toString(), 1, Integer::sum);
+        for (Object[] row : expenseRepository.dailyTotalsAndCounts(user, startDate, endDate)) {
+            LocalDate day = (LocalDate) row[0];
+            dailySpendingMap.put(day, (BigDecimal) row[1]);
+            heatmap.put(day.toString(), Math.toIntExact(((Number) row[2]).longValue()));
         }
 
         BigDecimal totalPeriodSpending = dailySpendingMap.values().stream()
