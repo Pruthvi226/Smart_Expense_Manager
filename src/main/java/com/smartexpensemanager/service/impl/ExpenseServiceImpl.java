@@ -28,6 +28,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import com.smartexpensemanager.service.FinancialCache;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -78,7 +80,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         Expense saved = expenseRepository.save(expense);
 
         if (meterRegistry != null) {
-            meterRegistry.counter("expenses_created_total").increment();
+            countAfterCommit("sem.expense.commits");
         }
 
         checkAndPublishBudgetAlert(user, request.getCategory(), request.getExpenseDate());
@@ -201,6 +203,19 @@ public class ExpenseServiceImpl implements ExpenseService {
         return mapToResponse(expense);
     }
 
+    private void countAfterCommit(String name) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    meterRegistry.counter(name).increment();
+                }
+            });
+        } else {
+            meterRegistry.counter(name).increment();
+        }
+    }
+
     private void checkAndPublishBudgetAlert(User user, String category, LocalDate expenseDate) {
         int month = expenseDate.getMonthValue();
         int year = expenseDate.getYear();
@@ -214,7 +229,7 @@ public class ExpenseServiceImpl implements ExpenseService {
             BigDecimal spentAmount = expenseRepository.sumTotalByUserAndCategoryAndExpenseDateBetween(user, category, startDate, endDate);
             if (spentAmount != null && spentAmount.compareTo(budget.getLimitAmount()) > 0) {
                 if (meterRegistry != null) {
-                    meterRegistry.counter("budget_exceeded_total").increment();
+                    countAfterCommit("sem.budget.exceeded");
                 }
                 kafkaProducerService.publishBudgetExceeded(new BudgetExceededEvent(
                         user.getId(), user.getEmail(), category, budget.getLimitAmount(),

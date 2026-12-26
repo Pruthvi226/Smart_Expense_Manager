@@ -39,4 +39,13 @@ class CloudFreeProfileTest {
         mvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk())
                 .andExpect(jsonPath("status").value("UP"));
     }
+
+    @Test void forwardedLoopbackCannotUnlockMetrics() throws Exception {
+        mvc.perform(get("/actuator/prometheus")
+                .header("X-Forwarded-For", "127.0.0.1")
+                .with(request -> {
+                    request.setRemoteAddr("192.0.2.55");
+                    return request;
+                })).andExpect(status().isUnauthorized());
+    }
 }

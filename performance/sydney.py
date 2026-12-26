@@ -16,7 +16,10 @@ with urlopen(url, timeout=80) as raw:
         if row["TermType"] != "OnDemand" or row["Currency"] != "USD":
             continue
         kind = row["Instance Type"]
-        if row.get("usagetype", row.get("UsageType")) == "APS2-EBS:VolumeUsage.gp3":
+        if (row["Location"] == "Asia Pacific (Sydney)" and row["Unit"] == "GB-Mo"
+                and "gp3" in row["PriceDescription"].lower()
+                and "outpost" not in row["PriceDescription"].lower()
+                and any(v and v.endswith("-EBS:VolumeUsage.gp3") for v in row.values())):
             kind = "gp3"
         elif not (kind in ("t3.small", "t3.medium") and row["Operating System"] == "Linux"
                   and row["Tenancy"] == "Shared" and row["Pre Installed S/W"] == "NA"

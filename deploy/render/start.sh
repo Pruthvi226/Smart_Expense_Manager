@@ -16,5 +16,5 @@ if [ -f /etc/secrets/aiven-ca.pem ]; then
         -keystore /tmp/mysql-truststore.p12 -storetype PKCS12 -storepass changeit >/dev/null
 fi
 envsubst '${PORT}' < /app/nginx.conf.template > /tmp/nginx.conf
-nginx -t -c /tmp/nginx.conf
+nginx -e stderr -t -c /tmp/nginx.conf
 exec supervisord -c /app/supervisord.conf

@@ -59,11 +59,6 @@ with ThreadPoolExecutor(users) as pool:
     elapsed = perf_counter() - start
 print("CHECK proxy", len(samples), "requests", round(len(samples)/elapsed, 2), "req/s",
       "p50/95/99 ms", [round(samples[ceil(p*len(samples))-1], 2) for p in (.5,.95,.99)])
-metrics = request("/actuator/prometheus", port=8080)[1].decode()
-for metric in ("http_server_requests_seconds_bucket", "hikaricp_connections", "jvm_memory_used_bytes", "expenses_created_total"):
-    assert metric in metrics, metric
-assert 'category="Food"' not in metrics
-print("CHECK private scrape and public denial passed")
 for i in range(30):
     code, _ = request(prefix + "dashboard/summary", tokens[i % users], expected=(200,429))
     if code == 429:
@@ -72,3 +67,11 @@ for i in range(30):
 else:
     print("CHECK no throttle within sample")
 assert json.loads(request("/actuator/health/readiness")[1])["status"] == "UP"
+metrics = request("/actuator/prometheus", port=8080)[1].decode()
+print("CHECK counters", [line for line in metrics.splitlines() if line.startswith("sem_expense")])
+for metric in ("http_server_requests_seconds_bucket", "hikaricp_connections", "jvm_memory_used_bytes", "sem_expense_commits_total"):
+    assert metric in metrics, metric
+assert sum(float(line.split()[1]) for line in metrics.splitlines()
+           if line.startswith("sem_expense_commits_total")) == users
+assert 'category="Food"' not in metrics
+print("CHECK private scrape and public denial passed")
