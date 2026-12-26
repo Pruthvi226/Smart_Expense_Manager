@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.TextStyle;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -46,6 +47,15 @@ public class DashboardServiceImpl implements DashboardService {
     private final BudgetRepository budgetRepository;
     private final MeterRegistry meterRegistry;
 
+    private static Map<YearMonth, BigDecimal> monthlyTotals(List<Object[]> rows) {
+        Map<YearMonth, BigDecimal> totals = new HashMap<>();
+        for (Object[] row : rows) {
+            YearMonth period = YearMonth.of(((Number) row[0]).intValue(), ((Number) row[1]).intValue());
+            totals.put(period, (BigDecimal) row[2]);
+        }
+        return totals;
+    }
+
     @Override
     @Transactional(readOnly = true)
     @Cacheable(value = "dashboard", key = "#userId", unless = "#result == null")
@@ -59,11 +69,13 @@ public class DashboardServiceImpl implements DashboardService {
         LocalDate startOfMonth = now.withDayOfMonth(1);
         LocalDate endOfMonth = now.withDayOfMonth(now.lengthOfMonth());
 
-        BigDecimal totalIncome = incomeRepository.sumTotalByUserAndIncomeDateBetween(user, startOfMonth, endOfMonth);
-        if (totalIncome == null) totalIncome = BigDecimal.ZERO;
-
-        BigDecimal totalExpenses = expenseRepository.sumTotalByUserAndExpenseDateBetween(user, startOfMonth, endOfMonth);
-        if (totalExpenses == null) totalExpenses = BigDecimal.ZERO;
+        // Keep full calendar months, including future entries within the current month.
+        LocalDate trendStart = startOfMonth.minusMonths(5);
+        var incomeByMonth = monthlyTotals(incomeRepository.monthlyTotals(user, trendStart, endOfMonth));
+        var expensesByMonth = monthlyTotals(expenseRepository.monthlyTotals(user, trendStart, endOfMonth));
+        YearMonth current = YearMonth.from(now);
+        BigDecimal totalIncome = incomeByMonth.getOrDefault(current, BigDecimal.ZERO);
+        BigDecimal totalExpenses = expensesByMonth.getOrDefault(current, BigDecimal.ZERO);
 
         BigDecimal currentBalance = totalIncome.subtract(totalExpenses);
 
@@ -101,24 +113,24 @@ public class DashboardServiceImpl implements DashboardService {
         // Monthly Trend (Past 6 months)
         List<DashboardSummaryResponse.MonthlyTrendPoint> monthlyTrend = new ArrayList<>();
         for (int i = 5; i >= 0; i--) {
-            LocalDate mStart = now.minusMonths(i).withDayOfMonth(1);
-            LocalDate mEnd = mStart.withDayOfMonth(mStart.lengthOfMonth());
-            BigDecimal mInc = incomeRepository.sumTotalByUserAndIncomeDateBetween(user, mStart, mEnd);
-            BigDecimal mExp = expenseRepository.sumTotalByUserAndExpenseDateBetween(user, mStart, mEnd);
+            YearMonth month = current.minusMonths(i);
             monthlyTrend.add(new DashboardSummaryResponse.MonthlyTrendPoint(
-                    mStart.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " " + mStart.getYear(),
-                    mInc != null ? mInc : BigDecimal.ZERO,
-                    mExp != null ? mExp : BigDecimal.ZERO));
+                    month.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " " + month.getYear(),
+                    incomeByMonth.getOrDefault(month, BigDecimal.ZERO),
+                    expensesByMonth.getOrDefault(month, BigDecimal.ZERO)));
         }
 
-        // Weekly Trend (Past 7 days)
+        // The seven-day window can span two calendar months.
+        Map<LocalDate, BigDecimal> expensesByDay = new HashMap<>();
+        for (Object[] row : expenseRepository.findDailySpendingSummary(user, now.minusDays(6), now)) {
+            expensesByDay.put((LocalDate) row[0], (BigDecimal) row[1]);
+        }
         List<DashboardSummaryResponse.WeeklyTrendPoint> weeklyTrend = new ArrayList<>();
         for (int i = 6; i >= 0; i--) {
             LocalDate day = now.minusDays(i);
-            BigDecimal dayExp = expenseRepository.sumTotalByUserAndExpenseDateBetween(user, day, day);
             weeklyTrend.add(new DashboardSummaryResponse.WeeklyTrendPoint(
                     day.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
-                    dayExp != null ? dayExp : BigDecimal.ZERO));
+                    expensesByDay.getOrDefault(day, BigDecimal.ZERO)));
         }
 
         // Recent Transactions (Top 5)

@@ -36,4 +36,13 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long>, JpaSpec
     List<Object[]> findDailySpendingSummary(@Param("user") User user, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
     List<Expense> findTop5ByUserOrderByExpenseDateDescCreatedAtDesc(User user);
+
+    @Query("""
+            SELECT YEAR(e.expenseDate), MONTH(e.expenseDate), SUM(e.amount)
+            FROM Expense e
+            WHERE e.user = :user AND e.expenseDate BETWEEN :start AND :end
+            GROUP BY YEAR(e.expenseDate), MONTH(e.expenseDate)
+            """)
+    List<Object[]> monthlyTotals(@Param("user") User user, @Param("start") LocalDate start,
+                                 @Param("end") LocalDate end);
 }

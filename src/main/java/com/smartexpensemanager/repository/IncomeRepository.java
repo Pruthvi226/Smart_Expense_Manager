@@ -20,4 +20,13 @@ public interface IncomeRepository extends JpaRepository<Income, Long> {
 
     @Query("SELECT SUM(i.amount) FROM Income i WHERE i.user = :user AND i.incomeDate BETWEEN :startDate AND :endDate")
     BigDecimal sumTotalByUserAndIncomeDateBetween(@Param("user") User user, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
+
+    @Query("""
+            SELECT YEAR(e.incomeDate), MONTH(e.incomeDate), SUM(e.amount)
+            FROM Income e
+            WHERE e.user = :user AND e.incomeDate BETWEEN :start AND :end
+            GROUP BY YEAR(e.incomeDate), MONTH(e.incomeDate)
+            """)
+    List<Object[]> monthlyTotals(@Param("user") User user, @Param("start") LocalDate start,
+                                 @Param("end") LocalDate end);
 }

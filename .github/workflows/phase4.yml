@@ -1,0 +1,139 @@
+name: Phase 4 dashboard comparison
+on:
+  push:
+    branches: ['bench/phase4-dashboard-20261226']
+    paths: ['performance/compare.py', '.github/workflows/phase4.yml', 'src/**']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        order: ['base grouped', 'grouped base']
+    timeout-minutes: 24
+    env:
+      VUS: '500'
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:13306/sem_bench?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_PROFILES_ACTIVE: benchmark
+      SERVER_ADDRESS: 127.0.0.1
+      SERVER_PORT: '18080'
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '16379'
+      SPRING_KAFKA_ENABLED: 'false'
+      APP_MAIL_ENABLED: 'false'
+      SPRING_MAIL_HOST: 127.0.0.1
+      SPRING_AUTOCONFIGURE_EXCLUDE: org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+      HIKARI_CONNECTION_TIMEOUT: '3000'
+      SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT: '3000'
+      LOGGING_LEVEL_ROOT: WARN
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/checkout@v4
+        with:
+          ref: f9efe1674023c5789da48e44b2c96b2967ebcdf5
+          path: control
+          persist-credentials: false
+      - name: Package both revisions
+        run: |
+          mvn -B -ntp -DskipTests package -f control/pom.xml
+          mvn -B -ntp -DskipTests package
+          cp control/target/smart-expense-manager-3.0.0.jar /tmp/base.jar
+          cp target/smart-expense-manager-3.0.0.jar /tmp/grouped.jar
+          python -m venv /tmp/benchpy
+          /tmp/benchpy/bin/pip -q install 'pymysql[rsa]==1.1.2' 'redis==5.2.1' 'psutil==7.2.2'
+      - name: Measure both variants on this runner
+        run: |
+          set -euo pipefail
+          ulimit -Sn 8192
+          mkdir -p measured
+          for VARIANT in ${{ matrix.order }}; do
+            export VARIANT
+            echo "Starting $VARIANT"
+            export SPRING_DATASOURCE_PASSWORD=$(openssl rand -hex 16)
+            export JWT_SECRET=$(openssl rand -hex 48)
+            echo "::add-mask::$SPRING_DATASOURCE_PASSWORD"
+            echo "::add-mask::$JWT_SECRET"
+            docker run -d --name sem-bench-mysql -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD="$SPRING_DATASOURCE_PASSWORD" -e MYSQL_DATABASE=sem_bench mysql:8.0
+            docker run -d --name sem-bench-redis -p 127.0.0.1:16379:6379 redis:7-alpine
+            export MYSQL_PID=$(docker inspect -f "{{.State.Pid}}" sem-bench-mysql)
+            export REDIS_PID=$(docker inspect -f "{{.State.Pid}}" sem-bench-redis)
+            for i in {1..60}; do
+              docker exec sem-bench-mysql mysqladmin ping -h127.0.0.1 --silent && break
+              sleep 1
+            done
+            java -Xmx900m -jar "/tmp/$VARIANT.jar" --logging.level.com.smartexpensemanager=WARN >/tmp/sem.log 2>&1 &
+            export JAVA_PID=$!
+            trap 'kill "$JAVA_PID" 2>/dev/null || true' EXIT
+            for i in {1..90}; do
+              kill -0 "$JAVA_PID" || exit 1
+              if curl -fs --max-time 3 http://127.0.0.1:18080/actuator/health/readiness; then break; fi
+              sleep 1
+            done
+            echo
+            /tmp/benchpy/bin/python -u performance/compare.py
+            mv results.json "measured/$VARIANT.json"
+            mv requests.csv.gz "measured/$VARIANT.csv.gz"
+            kill "$JAVA_PID"
+            wait "$JAVA_PID" || true
+            trap - EXIT
+            docker rm -fv sem-bench-mysql sem-bench-redis
+          done
+          python - <<'PY'
+          import json
+          a,b=(json.load(open('measured/'+n+'.json')) for n in ('base','grouped'))
+          assert a['probe']['digest']==b['probe']['digest']
+          assert b['probe']['selects_per_pair']<a['probe']['selects_per_pair']
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparison-${{ strategy.job-index }}
+          path: measured/
+          retention-days: 14
+      - if: always()
+        run: docker rm -fv sem-bench-mysql sem-bench-redis || true
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: smart_expense_manager_ci
+          MYSQL_ROOT_PASSWORD: ci-only-password
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-password --silent"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      RUN_MYSQL_SCHEMA_TESTS: 'true'
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/smart_expense_manager_ci?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ci-only-password
+      JWT_SECRET: ContinuousIntegrationOnlySigningKeyNotForDeploymentMustBeAtLeast64BytesLong1234567890
+      APP_PUBLIC_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+      - name: Test
+        run: mvn -B -ntp verify

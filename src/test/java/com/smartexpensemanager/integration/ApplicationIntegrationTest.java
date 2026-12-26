@@ -308,4 +308,40 @@ class ApplicationIntegrationTest {
         });
         assertThat(java.util.Collections.frequency(ids, ids.getFirst())).isEqualTo(2);
     }
+
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired com.smartexpensemanager.service.DashboardService dashboards;
+
+    @Test void dashboardGroupsOnlyOwnedRowsAndFillsMissingPeriods() throws Exception {
+        long owner = register(email()).at("/user/id").asLong();
+        long other = register(email()).at("/user/id").asLong();
+        LocalDate today = LocalDate.now();
+        LocalDate first = today.withDayOfMonth(1);
+        String expenseSql = "INSERT INTO expenses (user_id, title, amount, category, expense_date) VALUES (?, 'Tea', ?, 'Food', ?)";
+        String incomeSql = "INSERT INTO incomes (user_id, source, amount, income_date) VALUES (?, 'Salary', ?, ?)";
+        jdbc.update(expenseSql, other, 9000, today);
+        jdbc.update(incomeSql, other, 7000, today);
+        jdbc.update(expenseSql, owner, 1000, first.minusMonths(5).minusDays(1));
+        jdbc.update(expenseSql, owner, 12, first.minusMonths(5));
+        jdbc.update(incomeSql, owner, 35, first.minusMonths(5));
+        jdbc.update(expenseSql, owner, new java.math.BigDecimal("0.10"), today);
+        jdbc.update(expenseSql, owner, new java.math.BigDecimal("0.20"), today);
+        jdbc.update(incomeSql, owner, 55, first.plusMonths(1).minusDays(1));
+        jdbc.update(incomeSql, owner, 90, first.plusMonths(1));
+        var result = dashboards.getDashboardSummary(owner);
+        assertThat(result.getTotalIncome()).isEqualByComparingTo("55");
+        assertThat(result.getTotalExpenses()).isEqualByComparingTo("0.30");
+        assertThat(result.getCurrentBalance()).isEqualByComparingTo("54.70");
+        assertThat(result.getMonthlyTrend()).hasSize(6);
+        assertThat(result.getMonthlyTrend().get(0).getExpenses()).isEqualByComparingTo("12");
+        assertThat(result.getMonthlyTrend().get(0).getIncome()).isEqualByComparingTo("35");
+        assertThat(result.getMonthlyTrend().get(5).getExpenses()).isEqualByComparingTo("0.30");
+        for (int i = 1; i < 5; i++) {
+            assertThat(result.getMonthlyTrend().get(i).getExpenses()).isEqualByComparingTo("0");
+            assertThat(result.getMonthlyTrend().get(i).getIncome()).isEqualByComparingTo("0");
+        }
+        assertThat(result.getWeeklyTrend()).hasSize(7);
+        assertThat(result.getWeeklyTrend().get(6).getAmount()).isEqualByComparingTo("0.30");
+        assertThat(result.getWeeklyTrend().get(0).getAmount()).isEqualByComparingTo("0");
+    }
 }
