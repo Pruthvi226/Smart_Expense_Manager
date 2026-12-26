@@ -37,6 +37,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SERVER_PORT: 8080
+      # Local development only. Prometheus scrapes over the private Compose network.
+      APP_ALLOW_NETWORK_SCRAPE: 'true'
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/smart_expense_manager?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&createDatabaseIfNotExist=true
       SPRING_DATASOURCE_USERNAME: sem_user
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}

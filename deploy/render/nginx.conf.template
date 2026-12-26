@@ -5,7 +5,8 @@ events { worker_connections 256; }
 http {
     include /etc/nginx/mime.types;
     default_type application/octet-stream;
-    access_log /dev/stdout;
+    log_format minimal escape=json '{"event":"edge","time":"$time_iso8601","status":$status,"seconds":$request_time,"id":"$upstream_http_x_correlation_id"}';
+    access_log /dev/stdout minimal;
     client_body_temp_path /tmp/nginx-client;
     proxy_temp_path /tmp/nginx-proxy;
     fastcgi_temp_path /tmp/nginx-fastcgi;
@@ -34,6 +35,8 @@ http {
             proxy_connect_timeout 10s;
             proxy_read_timeout 60s;
         }
+        location = /actuator { return 404; }
+        location /actuator/ { return 404; }
         location /actuator/health {
             proxy_pass http://127.0.0.1:8080;
         }

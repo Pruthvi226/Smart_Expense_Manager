@@ -78,7 +78,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         Expense saved = expenseRepository.save(expense);
 
         if (meterRegistry != null) {
-            meterRegistry.counter("expenses_created_total", "category", request.getCategory()).increment();
+            meterRegistry.counter("expenses_created_total").increment();
         }
 
         checkAndPublishBudgetAlert(user, request.getCategory(), request.getExpenseDate());
@@ -214,7 +214,7 @@ public class ExpenseServiceImpl implements ExpenseService {
             BigDecimal spentAmount = expenseRepository.sumTotalByUserAndCategoryAndExpenseDateBetween(user, category, startDate, endDate);
             if (spentAmount != null && spentAmount.compareTo(budget.getLimitAmount()) > 0) {
                 if (meterRegistry != null) {
-                    meterRegistry.counter("budget_exceeded_total", "category", category).increment();
+                    meterRegistry.counter("budget_exceeded_total").increment();
                 }
                 kafkaProducerService.publishBudgetExceeded(new BudgetExceededEvent(
                         user.getId(), user.getEmail(), category, budget.getLimitAmount(),

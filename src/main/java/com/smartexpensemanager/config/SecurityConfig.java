@@ -38,6 +38,9 @@ public class SecurityConfig {
     private final CustomUserDetailsService userDetailsService;
     private final JwtTokenProvider jwtTokenProvider;
     private final RateLimitingFilter rateLimitingFilter;
+    @org.springframework.beans.factory.annotation.Value("${app.allow-network-scrape:false}")
+    private boolean allowNetworkScrape;
+
     private final CorrelationIdFilter correlationIdFilter;
     private final IdempotencyFilter idempotencyFilter;
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,https://pruthvi226.github.io}")
@@ -97,8 +100,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/swagger-resources/**").permitAll()
-                .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll()
-                .requestMatchers("/actuator/**").authenticated()
+                .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/actuator/prometheus")
+                    .access((auth, ctx) -> new org.springframework.security.authorization.AuthorizationDecision(
+                        allowNetworkScrape || java.util.Set.of("127.0.0.1", "::1", "0:0:0:0:0:0:0:1")
+                            .contains(ctx.getRequest().getRemoteAddr())))
+                .requestMatchers("/actuator/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/admin/**", "/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
             .authenticationProvider(authenticationProvider())

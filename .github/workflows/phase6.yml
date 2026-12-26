@@ -1,0 +1,188 @@
+name: Compact production checks
+on:
+  push:
+    branches: ['bench/phase6-production-20261226']
+    paths: ['src/**', 'deploy/render/**', 'performance/*.py', '.github/workflows/phase6.yml', 'pom.xml', '.dockerignore', 'docker-compose.yml']
+permissions:
+  contents: read
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 performance/sydney.py
+  compact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build nonroot bundle and prepare disposable network
+        run: |
+          docker build -t sem:compact -f deploy/render/Dockerfile .
+          docker pull python:3.12-alpine
+          docker pull mysql:8.0
+          docker network create --internal sem-net
+      - name: Launch capped services
+        run: |
+          set -eu
+          export MYSQL_PASSWORD=$(openssl rand -hex 24)
+          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
+          export JWT_SECRET=$(openssl rand -hex 48)
+          for val in "$MYSQL_PASSWORD" "$MYSQL_ROOT_PASSWORD" "$JWT_SECRET"; do echo "::add-mask::$val"; done
+          docker run -d --network sem-net --name peer --memory=512m --memory-swap=512m --cpus=.35 python:3.12-alpine python -c 'import time
+          data = bytearray(192*1024*1024)
+          while True:
+              t = time.monotonic()
+              while time.monotonic()-t < .03: pass
+              time.sleep(.22)'
+          docker run -d --network sem-net --name sem-db --memory=640m --memory-swap=640m --cpus=.60 -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE=sem_bench -e MYSQL_USER=sem -e MYSQL_PASSWORD mysql:8.0 --innodb-buffer-pool-size=96M --performance-schema=OFF --max-connections=30
+          for i in {1..80}; do
+            if docker exec sem-db mysqladmin ping -h127.0.0.1 --silent; then break; fi
+            sleep 2
+          done
+          docker run -d --network sem-net --name sem-app --memory=768m --memory-swap=768m --cpus=1 --pids-limit=200 --cap-drop=ALL --security-opt=no-new-privileges -e APP_PUBLIC_BASE_URL=https://example.invalid -e JWT_SECRET -e 'SPRING_DATASOURCE_URL=jdbc:mysql://sem-db:3306/sem_bench?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC' -e SPRING_DATASOURCE_USERNAME=sem -e SPRING_DATASOURCE_PASSWORD="$MYSQL_PASSWORD" sem:compact
+          test "$(docker exec sem-app id -u)" != 0
+          for i in {1..90}; do
+            if docker exec sem-app curl -fs --max-time 3 http://127.0.0.1:10000/actuator/health/readiness; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Exercise browser route, writes and telemetry
+        run: |
+          docker run --rm --network container:sem-app -v "$PWD/performance:/checks:ro" python:3.12-alpine python -u /checks/compact.py
+          docker logs sem-app 2>&1 | python3 -c 'import json,sys
+          events=[json.loads(line) for line in sys.stdin if line.startswith("{\"event\":")]
+          app={e["correlationId"] for e in events if e["event"]=="access" and e["durationUs"]>=0}
+          edge={e["id"] for e in events if e["event"]=="edge"}
+          matched=[x for x in app & edge if x.startswith("ci-")]
+          print("CHECK matched ids",len(matched))
+          assert len(matched)>=84'
+      - if: always()
+        name: Check resource peaks and restarts
+        run: |
+          docker stats --no-stream
+          for name in sem-app sem-db peer; do
+            echo "CHECK $name peak bytes $(docker exec "$name" cat /sys/fs/cgroup/memory.peak)"
+            test "$(docker inspect -f '{{.State.Running}} {{.State.OOMKilled}} {{.RestartCount}}' "$name")" = "true false 0"
+            docker exec "$name" grep -x 'oom_kill 0' /sys/fs/cgroup/memory.events
+          done
+          test "$(docker logs sem-app 2>&1 | grep -c 'Started .*Application in')" = 1
+      - if: failure()
+        run: docker logs sem-app 2>&1 | grep -Ei 'exception|error|failed|fatal|description|warn' | grep -Eiv 'password|token|secret|authorization' | cut -c1-210 | tail -25 || true
+      - if: always()
+        run: |
+          docker rm -fv sem-app sem-db peer || true
+          docker network rm sem-net || true
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: smart_expense_manager_ci
+          MYSQL_ROOT_PASSWORD: ci-only-password
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only-password --silent"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      RUN_MYSQL_SCHEMA_TESTS: 'true'
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/smart_expense_manager_ci?useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ci-only-password
+      JWT_SECRET: ContinuousIntegrationOnlySigningKeyNotForDeploymentMustBeAtLeast64BytesLong1234567890
+      APP_PUBLIC_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+      - name: Test
+        run: mvn -B -ntp verify
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:13306/sem_bench?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_PROFILES_ACTIVE: benchmark
+      SERVER_ADDRESS: 127.0.0.1
+      SERVER_PORT: '18080'
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '16379'
+      SPRING_KAFKA_ENABLED: 'false'
+      APP_MAIL_ENABLED: 'false'
+      SPRING_MAIL_HOST: 127.0.0.1
+      SPRING_AUTOCONFIGURE_EXCLUDE: org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+      HIKARI_CONNECTION_TIMEOUT: '3000'
+      SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT: '3000'
+      LOGGING_LEVEL_ROOT: WARN
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Create disposable loopback services
+        run: |
+          set -eu
+          dbpass=$(openssl rand -hex 16)
+          echo "::add-mask::$dbpass"
+          echo "SPRING_DATASOURCE_PASSWORD=$dbpass" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
+          docker run -d --name sem-bench-mysql -p 127.0.0.1:13306:3306 -e MYSQL_ROOT_PASSWORD="$dbpass" -e MYSQL_DATABASE=sem_bench mysql:8.0
+          docker run -d --name sem-bench-redis -p 127.0.0.1:16379:6379 redis:7-alpine
+          python -m venv /tmp/benchpy
+          /tmp/benchpy/bin/pip -q install 'pymysql[rsa]==1.1.2' 'redis==5.2.1' 'psutil==7.2.2'
+          nproc
+          free -m
+      - name: Build candidate backend
+        run: mvn -B -ntp -DskipTests package
+      - name: Check financial invariants and restart disposable services
+        run: |
+          set -eu
+          ulimit -Sn 8192
+          export MYSQL_PID=$(docker inspect -f "{{.State.Pid}}" sem-bench-mysql)
+          export REDIS_PID=$(docker inspect -f "{{.State.Pid}}" sem-bench-redis)
+          java -Xmx900m -jar target/smart-expense-manager-3.0.0.jar --logging.level.com.smartexpensemanager=WARN > /tmp/sem.log 2>&1 &
+          export JAVA_PID=$!
+          pid=$JAVA_PID
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..90}; do
+            kill -0 "$pid" || exit 1
+            if curl -fs --max-time 3 http://127.0.0.1:18080/actuator/health/readiness; then break; fi
+            sleep 1
+          done
+          echo
+          /tmp/benchpy/bin/python -u performance/faults.py
+      - if: failure()
+        run: |
+          grep -Ei 'Exception|ERROR|Caused by|failed to start|Description:|required a bean' /tmp/sem.log | grep -Eiv 'password|token|secret|authorization' | cut -c1-260 | tail -30 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fault-evidence
+          path: |
+            results.json
+
+          if-no-files-found: ignore
+          retention-days: 14
+      - if: always()
+        run: docker rm -fv sem-bench-mysql sem-bench-redis || true
