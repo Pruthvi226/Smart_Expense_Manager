@@ -1,0 +1,1107 @@
+{
+  "faults": {
+    "ownership": {
+      "foreign_transfer": 404,
+      "foreign_recurring": 404,
+      "valid_recurring_rows": 1
+    },
+    "competing_debits": {
+      "statuses": {
+        "201": 10,
+        "400": 10
+      },
+      "balances": [
+        0,
+        1000,
+        200
+      ]
+    },
+    "replayed_transfer": {
+      "statuses": {
+        "201": 12
+      },
+      "balances": [
+        50,
+        950,
+        200
+      ],
+      "changed_body": 409
+    },
+    "rollback": {
+      "injected_http": 500,
+      "successful_retry": true,
+      "balances": [
+        100,
+        900,
+        200
+      ]
+    },
+    "goal": {
+      "submissions": 8,
+      "contributions": 1
+    },
+    "cache": {
+      "views": 3,
+      "write_checks": [
+        "update",
+        "delete",
+        "create",
+        "second_account"
+      ]
+    },
+    "redis": {
+      "before": 30,
+      "offline": 70,
+      "recovered": 70,
+      "cache_hits_restored": true
+    },
+    "retries": {
+      "requests": 1100,
+      "additional": 1000,
+      "stored": 100
+    },
+    "mysql": {
+      "offline_http": 503,
+      "recovery_seconds": 4.194,
+      "tables_equal": 7,
+      "final_owner_rows": 103,
+      "final_owner_total": 172
+    }
+  },
+  "stress": [
+    {
+      "runner": {
+        "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+        "cores": 4,
+        "ram_MiB": 15982,
+        "mysql": "8.0.46",
+        "redis": "7.4.12",
+        "sha": "0a1eb422dbc93e5dbce7f3b549bfcac9fc9aea3c",
+        "day": "2026-12-26",
+        "image": "20261214.36.1"
+      },
+      "fixture": {
+        "expenses": 500000,
+        "users": 500,
+        "incomes": 500,
+        "budgets": 500
+      },
+      "warmup": {
+        "seconds": 60,
+        "missed": {
+          "page": 34,
+          "detail": 54,
+          "dashboard": 55,
+          "budget": 60,
+          "income": 40,
+          "analytics": 46
+        },
+        "sent": 29711,
+        "ok": 29711,
+        "failures": {},
+        "p50_ms": 7.45,
+        "p95_ms": 919.025,
+        "p99_ms": 1138.674
+      },
+      "overall": {
+        "duration_s": 200,
+        "users": 500,
+        "planned": 100000,
+        "missed": 11548,
+        "missed_by_op": {
+          "page": 2862,
+          "delete": 230,
+          "dashboard": 1717,
+          "analytics": 1153,
+          "detail": 2329,
+          "create": 1763,
+          "update": 946,
+          "income": 311,
+          "budget": 237
+        },
+        "req_s": 442.26,
+        "good_s": 442.26,
+        "sent": 88452,
+        "ok": 88452,
+        "failures": {},
+        "p50_ms": 814.11,
+        "p95_ms": 1392.126,
+        "p99_ms": 2630.571,
+        "all_ms": {
+          "p50_ms": 814.11,
+          "p95_ms": 1392.126,
+          "p99_ms": 2630.571
+        },
+        "lag_ms": {
+          "p50_ms": 1.792,
+          "p95_ms": 513.542,
+          "p99_ms": 726.025
+        },
+        "incl_lag_ms": {
+          "p50_ms": 854.62,
+          "p95_ms": 1759.527,
+          "p99_ms": 2747.479
+        }
+      },
+      "page": {
+        "sent": 22138,
+        "ok": 22138,
+        "failures": {},
+        "p50_ms": 800.509,
+        "p95_ms": 1349.973,
+        "p99_ms": 2482.555
+      },
+      "detail": {
+        "sent": 17671,
+        "ok": 17671,
+        "failures": {},
+        "p50_ms": 789.737,
+        "p95_ms": 1354.777,
+        "p99_ms": 2575.427
+      },
+      "dashboard": {
+        "sent": 13283,
+        "ok": 13283,
+        "failures": {},
+        "p50_ms": 812.648,
+        "p95_ms": 1380.162,
+        "p99_ms": 2595.897
+      },
+      "analytics": {
+        "sent": 8847,
+        "ok": 8847,
+        "failures": {},
+        "p50_ms": 818.985,
+        "p95_ms": 1387.194,
+        "p99_ms": 2770.408
+      },
+      "create": {
+        "sent": 13237,
+        "ok": 13237,
+        "failures": {},
+        "p50_ms": 866.041,
+        "p95_ms": 1491.661,
+        "p99_ms": 2904.716
+      },
+      "update": {
+        "sent": 7054,
+        "ok": 7054,
+        "failures": {},
+        "p50_ms": 859.707,
+        "p95_ms": 1449.878,
+        "p99_ms": 2427.974
+      },
+      "delete": {
+        "sent": 1770,
+        "ok": 1770,
+        "failures": {},
+        "p50_ms": 831.434,
+        "p95_ms": 1399.799,
+        "p99_ms": 2378.309
+      },
+      "income": {
+        "sent": 2689,
+        "ok": 2689,
+        "failures": {},
+        "p50_ms": 797.05,
+        "p95_ms": 1347.481,
+        "p99_ms": 2531.516
+      },
+      "budget": {
+        "sent": 1763,
+        "ok": 1763,
+        "failures": {},
+        "p50_ms": 790.037,
+        "p95_ms": 1358.153,
+        "p99_ms": 2619.226
+      },
+      "window1": {
+        "sent": 5084,
+        "ok": 5084,
+        "failures": {},
+        "p50_ms": 1602.222,
+        "p95_ms": 3317.977,
+        "p99_ms": 3625.527
+      },
+      "window2": {
+        "sent": 7482,
+        "ok": 7482,
+        "failures": {},
+        "p50_ms": 1184.499,
+        "p95_ms": 1425.85,
+        "p99_ms": 1539.303
+      },
+      "window3": {
+        "sent": 8411,
+        "ok": 8411,
+        "failures": {},
+        "p50_ms": 1024.575,
+        "p95_ms": 1255.874,
+        "p99_ms": 1332.646
+      },
+      "window4": {
+        "sent": 8932,
+        "ok": 8932,
+        "failures": {},
+        "p50_ms": 950.787,
+        "p95_ms": 1174.999,
+        "p99_ms": 1257.299
+      },
+      "window5": {
+        "sent": 9253,
+        "ok": 9253,
+        "failures": {},
+        "p50_ms": 910.634,
+        "p95_ms": 1144.27,
+        "p99_ms": 1235.809
+      },
+      "window6": {
+        "sent": 9448,
+        "ok": 9448,
+        "failures": {},
+        "p50_ms": 883.225,
+        "p95_ms": 1107.847,
+        "p99_ms": 1198.805
+      },
+      "window7": {
+        "sent": 9842,
+        "ok": 9842,
+        "failures": {},
+        "p50_ms": 503.803,
+        "p95_ms": 1002.054,
+        "p99_ms": 1101.688
+      },
+      "window8": {
+        "sent": 10000,
+        "ok": 10000,
+        "failures": {},
+        "p50_ms": 37.375,
+        "p95_ms": 126.498,
+        "p99_ms": 171.947
+      },
+      "window9": {
+        "sent": 10000,
+        "ok": 10000,
+        "failures": {},
+        "p50_ms": 31.46,
+        "p95_ms": 108.493,
+        "p99_ms": 146.373
+      },
+      "window10": {
+        "sent": 10000,
+        "ok": 10000,
+        "failures": {},
+        "p50_ms": 29.086,
+        "p95_ms": 115.978,
+        "p99_ms": 177.433
+      },
+      "host_cpu": {
+        "mean": 94.687,
+        "peak": 99.9,
+        "low": 51
+      },
+      "JAVA_cpu": {
+        "mean": 193.978,
+        "peak": 337.3,
+        "low": 126
+      },
+      "JAVA_rss": {
+        "mean": 793.668,
+        "peak": 827.801,
+        "low": 660.574
+      },
+      "MYSQL_cpu": {
+        "mean": 126.051,
+        "peak": 163.2,
+        "low": 11.2
+      },
+      "MYSQL_rss": {
+        "mean": 568.177,
+        "peak": 569.773,
+        "low": 563.398
+      },
+      "REDIS_cpu": {
+        "mean": 4.929,
+        "peak": 6,
+        "low": 1.2
+      },
+      "REDIS_rss": {
+        "mean": 137.753,
+        "peak": 271.113,
+        "low": 27.574
+      },
+      "CLIENT_cpu": {
+        "mean": 17.882,
+        "peak": 22.4,
+        "low": 6.5
+      },
+      "CLIENT_rss": {
+        "mean": 238.574,
+        "peak": 254.438,
+        "low": 210.961
+      },
+      "hikaricp_connections_active": {
+        "mean": 14.242,
+        "peak": 20,
+        "low": 0
+      },
+      "hikaricp_connections_pending": {
+        "mean": 20.99,
+        "peak": 36,
+        "low": 0
+      },
+      "counters": {
+        "delta": {
+          "hikaricp_connections_acquire_seconds_count": 219256,
+          "hikaricp_connections_acquire_seconds_sum": 4691.23294,
+          "hikaricp_connections_creation_seconds_count": 0,
+          "hikaricp_connections_creation_seconds_sum": 0,
+          "hikaricp_connections_timeout_total": 0,
+          "hikaricp_connections_usage_seconds_count": 219256,
+          "hikaricp_connections_usage_seconds_sum": 3350.087,
+          "jvm_gc_pause_seconds_count": 376,
+          "jvm_gc_pause_seconds_sum": 1.549
+        },
+        "mysql": {
+          "Created_tmp_disk_tables": 0,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0,
+          "Questions": 1081442
+        },
+        "redis": {
+          "keyspace_hits": 7348,
+          "keyspace_misses": 14782,
+          "evicted_keys": 0
+        }
+      },
+      "sql": {
+        "sum_ms": 586357.08,
+        "statements": 1081256
+      },
+      "sql0": {
+        "ms": 118189.29,
+        "calls": 130786,
+        "rows": 0,
+        "shape": "COMMIT"
+      },
+      "sql1": {
+        "ms": 71205.68,
+        "calls": 21137,
+        "rows": 7306314,
+        "shape": "SELECT `e1_0` . `category` , SUM ( `e1_0` . `amount` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ? GROUP BY `e1_0` . `category` ORDER BY SUM ( `e1_0` . `amount` ) DESC"
+      },
+      "sql2": {
+        "ms": 55075.95,
+        "calls": 8425,
+        "rows": 8566153,
+        "shape": "SELECT `e1_0` . `id` , `e1_0` . `amount` , `e1_0` . `category` , `e1_0` . `created_at` , `e1_0` . `description` , `e1_0` . `expense_date` , `e1_0` . `title` , `e1_0` . `updated_at` , `e1_0` . `user_id` , `e1_0` . `version` FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? ORDER BY `e1_0` . `expense_date` DESC , `e1_0` . `created_at` DESC LIMIT ?"
+      },
+      "sql3": {
+        "ms": 51605.23,
+        "calls": 8425,
+        "rows": 4658383,
+        "shape": "SELECT YEAR ( `e1_0` . `expense_date` ) , SQL_TSI_MONTH ( `e1_0` . `expense_date` ) , SUM ( `e1_0` . `amount` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ? GROUP BY YEAR ( `e1_0` . `expense_date` ) , SQL_TSI_MONTH ( `e1_0` . `expense_date` )"
+      },
+      "sql4": {
+        "ms": 40635.44,
+        "calls": 12714,
+        "rows": 6431804,
+        "shape": "SELECT SUM ( `e1_0` . `amount` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ?"
+      },
+      "sql5": {
+        "ms": 36161.03,
+        "calls": 22138,
+        "rows": 3173080,
+        "shape": "SELECT `e1_0` . `id` , `e1_0` . `amount` , `e1_0` . `category` , `e1_0` . `created_at` , `e1_0` . `description` , `e1_0` . `expense_date` , `e1_0` . `title` , `e1_0` . `updated_at` , `e1_0` . `user_id` , `e1_0` . `version` FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? ORDER BY `e1_0` . `expense_date` DESC LIMIT ?, ..."
+      },
+      "sql6": {
+        "ms": 36105.89,
+        "calls": 6357,
+        "rows": 3609395,
+        "shape": "SELECT `e1_0` . `expense_date` , SUM ( `e1_0` . `amount` ) , COUNT ( `e1_0` . `id` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ? GROUP BY `e1_0` . `expense_date`"
+      },
+      "sql7": {
+        "ms": 26222.37,
+        "calls": 88446,
+        "rows": 88444,
+        "shape": "SELECT `u1_0` . `email` , `u1_0` . `role` FROM `refresh_tokens` `rt1_0` JOIN `users` `u1_0` ON `u1_0` . `id` = `rt1_0` . `user_id` WHERE `rt1_0` . `session_id` = ? AND `rt1_0` . `user_id` = ? AND `u1_0` . `account_non_locked` = ? AND `rt1_0` . `revoked` = ? AND `rt1_0` . `expiry_date` > ?"
+      },
+      "sql8": {
+        "ms": 18309.3,
+        "calls": 22138,
+        "rows": 22393254,
+        "shape": "SELECT COUNT ( `e1_0` . `id` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ?"
+      },
+      "sql9": {
+        "ms": 16153.84,
+        "calls": 261479,
+        "rows": 0,
+        "shape": "SET `autocommit` = ?"
+      },
+      "sql10": {
+        "ms": 12749.68,
+        "calls": 8596,
+        "rows": 842866,
+        "shape": "SELECT SUM ( `e1_0` . `amount` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `category` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ?"
+      },
+      "sql11": {
+        "ms": 12149.49,
+        "calls": 54608,
+        "rows": 54606,
+        "shape": "SELECT `u1_0` . `id` , `u1_0` . `account_non_locked` , `u1_0` . `created_at` , `u1_0` . `email` , `u1_0` . `failed_login_attempts` , `u1_0` . `lock_time` , `u1_0` . `name` , `u1_0` . `password` , `u1_0` . `reset_password_token` , `u1_0` . `reset_password_token_expires_at` , `u1_0` . `role` , `u1_0` . `totp_enabled` , `u1_0` . `totp_recovery_codes` , `u1_0` . `totp_secret` , `u1_0` . `updated_at` , `u1_0` . `version` FROM `users` `u1_0` WHERE `u1_0` . `id` = ?"
+      },
+      "jfr": {
+        "samples": 12069,
+        "collections": 513,
+        "methods": [
+          [
+            "java.util.HashMap.getNode",
+            415
+          ],
+          [
+            "java.util.concurrent.ConcurrentHashMap.get",
+            311
+          ],
+          [
+            "java.util.Collections$UnmodifiableCollection.contains",
+            250
+          ],
+          [
+            "java.util.RegularEnumSet.contains",
+            185
+          ],
+          [
+            "java.util.HashMap.putVal",
+            175
+          ],
+          [
+            "java.lang.invoke.Invokers.checkCustomized",
+            163
+          ],
+          [
+            "java.lang.String.<init>",
+            155
+          ],
+          [
+            "java.lang.AbstractStringBuilder.ensureCapacityInternal",
+            146
+          ],
+          [
+            "org.antlr.v4.runtime.ParserRuleContext.getChild",
+            110
+          ],
+          [
+            "java.lang.ThreadLocal$ThreadLocalMap.getEntry",
+            108
+          ],
+          [
+            "java.lang.String.hashCode",
+            96
+          ],
+          [
+            "java.util.ArrayList.grow",
+            91
+          ]
+        ],
+        "packages": [
+          [
+            "java.util.concurrent",
+            831
+          ],
+          [
+            "java.util.HashMap",
+            726
+          ],
+          [
+            "com.mysql.cj",
+            628
+          ],
+          [
+            "com.fasterxml.jackson",
+            514
+          ],
+          [
+            "org.hibernate.query",
+            421
+          ],
+          [
+            "org.springframework.web",
+            351
+          ],
+          [
+            "java.lang.String",
+            321
+          ],
+          [
+            "java.lang.invoke",
+            318
+          ],
+          [
+            "org.springframework.data",
+            317
+          ],
+          [
+            "org.hibernate.sql",
+            306
+          ],
+          [
+            "org.antlr.v4",
+            287
+          ],
+          [
+            "java.util.Collections$UnmodifiableCollection",
+            285
+          ]
+        ]
+      },
+      "plan_page": {
+        "tree": "-> Limit/Offset: 20/500 row(s)  (cost=427 rows=20) (actual time=1.15..1.16 rows=20 loops=1)\n    -> Index lookup on expenses using idx_expenses_user_date (user_id=4) (reverse)  (cost=427 rows=1023) (actual time=0.139..1.14 rows=520 loops=1)\n"
+      },
+      "plan_count": {
+        "tree": "-> Aggregate: count(0)  (cost=205 rows=1) (actual time=0.16..0.16 rows=1 loops=1)\n    -> Covering index lookup on expenses using idx_expenses_user_id (user_id=4)  (cost=103 rows=1023) (actual time=0.0128..0.124 rows=1023 loops=1)\n"
+      },
+      "plan_detail": {
+        "tree": "-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=59e-6..109e-6 rows=1 loops=1)\n"
+      },
+      "plan_daily": {
+        "tree": "-> Aggregate: sum(expenses.amount)  (cost=22.8 rows=1) (actual time=0.0903..0.0903 rows=1 loops=1)\n    -> Index lookup on expenses using idx_expenses_user_date (user_id=4, expense_date=DATE'2026-12-26')  (cost=18.4 rows=44) (actual time=0.0229..0.0839 rows=44 loops=1)\n"
+      },
+      "plan_summary": {
+        "tree": "-> Aggregate: sum(expenses.amount)  (cost=80 rows=1) (actual time=0.276..0.276 rows=1 loops=1)\n    -> Index range scan on expenses using idx_expenses_user_date over (user_id = 4 AND '2026-11-27' <= expense_date <= '2026-12-26'), with index condition: ((expenses.user_id = 4) and (expenses.expense_date between '2026-11-27' and '2026-12-26'))  (cost=67.1 rows=129) (actual time=0.0475..0.265 rows=129 loops=1)\n"
+      },
+      "plan_analytics": {
+        "tree": "-> Index range scan on expenses using idx_expenses_user_date over (user_id = 4 AND '2026-06-27' <= expense_date <= '2026-12-26'), with index condition: ((expenses.user_id = 4) and (expenses.expense_date between '2026-06-27' and '2026-12-26'))  (cost=301 rows=582) (actual time=0.126..1.17 rows=582 loops=1)\n"
+      },
+      "plan_recent": {
+        "tree": "-> Limit: 5 row(s)  (cost=427 rows=5) (actual time=1.78..1.79 rows=5 loops=1)\n    -> Sort: expenses.expense_date DESC, expenses.created_at DESC, limit input to 5 row(s) per chunk  (cost=427 rows=1023) (actual time=1.78..1.78 rows=5 loops=1)\n        -> Index lookup on expenses using idx_expenses_user_id (user_id=4)  (cost=427 rows=1023) (actual time=0.0988..1.64 rows=1023 loops=1)\n"
+      },
+      "plan_category": {
+        "tree": "-> Aggregate: sum(expenses.amount)  (cost=67.3 rows=1) (actual time=0.24..0.24 rows=1 loops=1)\n    -> Filter: (expenses.category = 'Food')  (cost=61.4 rows=59) (actual time=0.0396..0.231 rows=87 loops=1)\n        -> Index range scan on expenses using idx_expenses_user_date over (user_id = 4 AND '2026-12-01' <= expense_date <= '2026-12-26'), with index condition: ((expenses.user_id = 4) and (expenses.expense_date between '2026-12-01' and '2026-12-26'))  (cost=61.4 rows=118) (actual time=0.0388..0.221 rows=118 loops=1)\n"
+      },
+      "reconciliation": {
+        "expected": 511467,
+        "stored": 511467,
+        "missing": 0,
+        "unexpected": 0,
+        "different": 0
+      }
+    },
+    {
+      "runner": {
+        "cpu": "AMD EPYC 7763 64-Core Processor",
+        "cores": 4,
+        "ram_MiB": 15983,
+        "mysql": "8.0.46",
+        "redis": "7.4.12",
+        "sha": "0a1eb422dbc93e5dbce7f3b549bfcac9fc9aea3c",
+        "day": "2026-12-26",
+        "image": "20261214.36.1"
+      },
+      "fixture": {
+        "expenses": 1000000,
+        "users": 1000,
+        "incomes": 1000,
+        "budgets": 1000
+      },
+      "warmup": {
+        "seconds": 61.32967346500004,
+        "missed": {
+          "analytics": 4735,
+          "budget": 4663,
+          "dashboard": 4658,
+          "detail": 4748,
+          "page": 4737,
+          "income": 4865
+        },
+        "sent": 31594,
+        "ok": 31594,
+        "failures": {},
+        "p50_ms": 1458.893,
+        "p95_ms": 3329.88,
+        "p99_ms": 3781.837
+      },
+      "overall": {
+        "duration_s": 202.8334,
+        "users": 1000,
+        "planned": 200000,
+        "missed": 142697,
+        "missed_by_op": {
+          "page": 35827,
+          "dashboard": 21434,
+          "update": 11336,
+          "delete": 2891,
+          "analytics": 14193,
+          "detail": 28464,
+          "create": 21453,
+          "budget": 2889,
+          "income": 4210
+        },
+        "req_s": 282.513,
+        "good_s": 282.513,
+        "sent": 57303,
+        "ok": 57303,
+        "failures": {},
+        "p50_ms": 3222.304,
+        "p95_ms": 4784.835,
+        "p99_ms": 7597.119,
+        "all_ms": {
+          "p50_ms": 3222.304,
+          "p95_ms": 4784.835,
+          "p99_ms": 7597.119
+        },
+        "lag_ms": {
+          "p50_ms": 5.937,
+          "p95_ms": 608.108,
+          "p99_ms": 768.977
+        },
+        "incl_lag_ms": {
+          "p50_ms": 3381.874,
+          "p95_ms": 4941.793,
+          "p99_ms": 7699.121
+        }
+      },
+      "page": {
+        "sent": 14173,
+        "ok": 14173,
+        "failures": {},
+        "p50_ms": 3194.945,
+        "p95_ms": 4718.233,
+        "p99_ms": 7476.631
+      },
+      "detail": {
+        "sent": 11536,
+        "ok": 11536,
+        "failures": {},
+        "p50_ms": 3173.304,
+        "p95_ms": 4687.784,
+        "p99_ms": 7548.412
+      },
+      "dashboard": {
+        "sent": 8566,
+        "ok": 8566,
+        "failures": {},
+        "p50_ms": 3225.584,
+        "p95_ms": 4767.019,
+        "p99_ms": 7486.069
+      },
+      "analytics": {
+        "sent": 5807,
+        "ok": 5807,
+        "failures": {},
+        "p50_ms": 3238.451,
+        "p95_ms": 4880.671,
+        "p99_ms": 7636.341
+      },
+      "create": {
+        "sent": 8547,
+        "ok": 8547,
+        "failures": {},
+        "p50_ms": 3294.782,
+        "p95_ms": 4905.175,
+        "p99_ms": 7813.854
+      },
+      "update": {
+        "sent": 4664,
+        "ok": 4664,
+        "failures": {},
+        "p50_ms": 3295.956,
+        "p95_ms": 4961.619,
+        "p99_ms": 7801.968
+      },
+      "delete": {
+        "sent": 1109,
+        "ok": 1109,
+        "failures": {},
+        "p50_ms": 3229.946,
+        "p95_ms": 5074.782,
+        "p99_ms": 7843.357
+      },
+      "income": {
+        "sent": 1790,
+        "ok": 1790,
+        "failures": {},
+        "p50_ms": 3179.616,
+        "p95_ms": 4657.351,
+        "p99_ms": 7224.678
+      },
+      "budget": {
+        "sent": 1111,
+        "ok": 1111,
+        "failures": {},
+        "p50_ms": 3194.249,
+        "p95_ms": 5056.326,
+        "p99_ms": 7567.771
+      },
+      "window1": {
+        "sent": 3895,
+        "ok": 3895,
+        "failures": {},
+        "p50_ms": 5405.432,
+        "p95_ms": 8267.476,
+        "p99_ms": 8586.493
+      },
+      "window2": {
+        "sent": 4835,
+        "ok": 4835,
+        "failures": {},
+        "p50_ms": 3902.914,
+        "p95_ms": 4463.355,
+        "p99_ms": 4643.385
+      },
+      "window3": {
+        "sent": 5200,
+        "ok": 5200,
+        "failures": {},
+        "p50_ms": 3758.158,
+        "p95_ms": 4063.908,
+        "p99_ms": 4209.791
+      },
+      "window4": {
+        "sent": 5631,
+        "ok": 5631,
+        "failures": {},
+        "p50_ms": 3439.967,
+        "p95_ms": 3892.24,
+        "p99_ms": 4085.15
+      },
+      "window5": {
+        "sent": 5694,
+        "ok": 5694,
+        "failures": {},
+        "p50_ms": 3378.093,
+        "p95_ms": 3759.885,
+        "p99_ms": 3917.789
+      },
+      "window6": {
+        "sent": 5828,
+        "ok": 5828,
+        "failures": {},
+        "p50_ms": 3246.927,
+        "p95_ms": 3647.391,
+        "p99_ms": 3796.164
+      },
+      "window7": {
+        "sent": 6332,
+        "ok": 6332,
+        "failures": {},
+        "p50_ms": 3067.822,
+        "p95_ms": 3492.887,
+        "p99_ms": 3671.095
+      },
+      "window8": {
+        "sent": 6084,
+        "ok": 6084,
+        "failures": {},
+        "p50_ms": 3051.74,
+        "p95_ms": 3588.587,
+        "p99_ms": 3762.577
+      },
+      "window9": {
+        "sent": 6434,
+        "ok": 6434,
+        "failures": {},
+        "p50_ms": 2978.215,
+        "p95_ms": 3273.698,
+        "p99_ms": 3394.682
+      },
+      "window10": {
+        "sent": 7370,
+        "ok": 7370,
+        "failures": {},
+        "p50_ms": 2568.251,
+        "p95_ms": 2857.236,
+        "p99_ms": 2957.817
+      },
+      "host_cpu": {
+        "mean": 85.239,
+        "peak": 100,
+        "low": 0
+      },
+      "JAVA_cpu": {
+        "mean": 191.461,
+        "peak": 444.5,
+        "low": 0
+      },
+      "JAVA_rss": {
+        "mean": 843.547,
+        "peak": 881.934,
+        "low": 634.992
+      },
+      "MYSQL_cpu": {
+        "mean": 94.398,
+        "peak": 194.2,
+        "low": 0
+      },
+      "MYSQL_rss": {
+        "mean": 572.346,
+        "peak": 573.297,
+        "low": 567.379
+      },
+      "REDIS_cpu": {
+        "mean": 3.852,
+        "peak": 8.6,
+        "low": 0
+      },
+      "REDIS_rss": {
+        "mean": 151.815,
+        "peak": 200.426,
+        "low": 45.996
+      },
+      "CLIENT_cpu": {
+        "mean": 15.738,
+        "peak": 202.5,
+        "low": 0
+      },
+      "CLIENT_rss": {
+        "mean": 409.908,
+        "peak": 421.254,
+        "low": 366.543
+      },
+      "hikaricp_connections_active": {
+        "mean": 19.747,
+        "peak": 20,
+        "low": 16
+      },
+      "hikaricp_connections_pending": {
+        "mean": 29.646,
+        "peak": 35,
+        "low": 23
+      },
+      "counters": {
+        "delta": {
+          "hikaricp_connections_acquire_seconds_count": 142137,
+          "hikaricp_connections_acquire_seconds_sum": 6450.85493,
+          "hikaricp_connections_creation_seconds_count": 0,
+          "hikaricp_connections_creation_seconds_sum": 0,
+          "hikaricp_connections_timeout_total": 0,
+          "hikaricp_connections_usage_seconds_count": 142137,
+          "hikaricp_connections_usage_seconds_sum": 3847.468,
+          "jvm_gc_pause_seconds_count": 168,
+          "jvm_gc_pause_seconds_sum": 1.16
+        },
+        "mysql": {
+          "Created_tmp_disk_tables": 0,
+          "Innodb_row_lock_time": 0,
+          "Innodb_row_lock_waits": 0,
+          "Questions": 699589
+        },
+        "redis": {
+          "keyspace_hits": 5050,
+          "keyspace_misses": 9323,
+          "evicted_keys": 0
+        }
+      },
+      "sql": {
+        "sum_ms": 973809.3,
+        "statements": 699411
+      },
+      "sql0": {
+        "ms": 132089.01,
+        "calls": 5283,
+        "rows": 2865957,
+        "shape": "SELECT YEAR ( `e1_0` . `expense_date` ) , SQL_TSI_MONTH ( `e1_0` . `expense_date` ) , SUM ( `e1_0` . `amount` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ? GROUP BY YEAR ( `e1_0` . `expense_date` ) , SQL_TSI_MONTH ( `e1_0` . `expense_date` )"
+      },
+      "sql1": {
+        "ms": 124790.1,
+        "calls": 14172,
+        "rows": 2009200,
+        "shape": "SELECT `e1_0` . `id` , `e1_0` . `amount` , `e1_0` . `category` , `e1_0` . `created_at` , `e1_0` . `description` , `e1_0` . `expense_date` , `e1_0` . `title` , `e1_0` . `updated_at` , `e1_0` . `user_id` , `e1_0` . `version` FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? ORDER BY `e1_0` . `expense_date` DESC LIMIT ?, ..."
+      },
+      "sql2": {
+        "ms": 118740.21,
+        "calls": 84818,
+        "rows": 0,
+        "shape": "COMMIT"
+      },
+      "sql3": {
+        "ms": 110563.17,
+        "calls": 13363,
+        "rows": 4533287,
+        "shape": "SELECT `e1_0` . `category` , SUM ( `e1_0` . `amount` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ? GROUP BY `e1_0` . `category` ORDER BY SUM ( `e1_0` . `amount` ) DESC"
+      },
+      "sql4": {
+        "ms": 96817.23,
+        "calls": 4040,
+        "rows": 2251558,
+        "shape": "SELECT `e1_0` . `expense_date` , SUM ( `e1_0` . `amount` ) , COUNT ( `e1_0` . `id` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ? GROUP BY `e1_0` . `expense_date`"
+      },
+      "sql5": {
+        "ms": 87278.78,
+        "calls": 5283,
+        "rows": 5330557,
+        "shape": "SELECT `e1_0` . `id` , `e1_0` . `amount` , `e1_0` . `category` , `e1_0` . `created_at` , `e1_0` . `description` , `e1_0` . `expense_date` , `e1_0` . `title` , `e1_0` . `updated_at` , `e1_0` . `user_id` , `e1_0` . `version` FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? ORDER BY `e1_0` . `expense_date` DESC , `e1_0` . `created_at` DESC LIMIT ?"
+      },
+      "sql6": {
+        "ms": 62645.4,
+        "calls": 8080,
+        "rows": 4056139,
+        "shape": "SELECT SUM ( `e1_0` . `amount` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ?"
+      },
+      "sql7": {
+        "ms": 42391.74,
+        "calls": 5668,
+        "rows": 481439,
+        "shape": "SELECT SUM ( `e1_0` . `amount` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ? AND `e1_0` . `category` = ? AND `e1_0` . `expense_date` BETWEEN ? AND ?"
+      },
+      "sql8": {
+        "ms": 22046.66,
+        "calls": 13207,
+        "rows": 13209,
+        "shape": "UPDATE `idempotency_keys` SET `expires_at` = ? , `idempotency_key` = ? , `request_hash` = ? , `response_body` = ? , `response_status` = ? , `user_id` = ? WHERE `id` = ?"
+      },
+      "sql9": {
+        "ms": 21801.1,
+        "calls": 14172,
+        "rows": 14224649,
+        "shape": "SELECT COUNT ( `e1_0` . `id` ) FROM `expenses` `e1_0` WHERE `e1_0` . `user_id` = ?"
+      },
+      "sql10": {
+        "ms": 21603.64,
+        "calls": 57285,
+        "rows": 57287,
+        "shape": "SELECT `u1_0` . `email` , `u1_0` . `role` FROM `refresh_tokens` `rt1_0` JOIN `users` `u1_0` ON `u1_0` . `id` = `rt1_0` . `user_id` WHERE `rt1_0` . `session_id` = ? AND `rt1_0` . `user_id` = ? AND `u1_0` . `account_non_locked` = ? AND `rt1_0` . `revoked` = ? AND `rt1_0` . `expiry_date` > ?"
+      },
+      "sql11": {
+        "ms": 18089.46,
+        "calls": 17305,
+        "rows": 17308,
+        "shape": "SELECT `e1_0` . `id` , `e1_0` . `amount` , `e1_0` . `category` , `e1_0` . `created_at` , `e1_0` . `description` , `e1_0` . `expense_date` , `e1_0` . `title` , `e1_0` . `updated_at` , `e1_0` . `user_id` , `e1_0` . `version` FROM `expenses` `e1_0` WHERE `e1_0` . `id` = ?"
+      },
+      "jfr": {
+        "samples": 8747,
+        "collections": 202,
+        "methods": [
+          [
+            "java.util.HashMap.getNode",
+            316
+          ],
+          [
+            "java.util.concurrent.ConcurrentHashMap.get",
+            188
+          ],
+          [
+            "com.mysql.cj.util.StringInspector.indexOfNextChar",
+            160
+          ],
+          [
+            "com.mysql.cj.QueryInfo.<init>",
+            93
+          ],
+          [
+            "ch.qos.logback.classic.Logger.isDebugEnabled",
+            87
+          ],
+          [
+            "java.lang.AbstractStringBuilder.ensureCapacityInternal",
+            86
+          ],
+          [
+            "org.springframework.util.ObjectUtils.nullSafeEquals",
+            84
+          ],
+          [
+            "java.util.HashMap.putVal",
+            83
+          ],
+          [
+            "java.lang.String.<init>",
+            79
+          ],
+          [
+            "java.lang.Class.cast",
+            77
+          ],
+          [
+            "java.lang.String.hashCode",
+            69
+          ],
+          [
+            "org.antlr.v4.runtime.ParserRuleContext.getChild",
+            68
+          ]
+        ],
+        "packages": [
+          [
+            "com.mysql.cj",
+            651
+          ],
+          [
+            "java.util.concurrent",
+            487
+          ],
+          [
+            "java.util.HashMap",
+            476
+          ],
+          [
+            "com.fasterxml.jackson",
+            440
+          ],
+          [
+            "org.hibernate.query",
+            341
+          ],
+          [
+            "org.hibernate.sql",
+            256
+          ],
+          [
+            "org.springframework.data",
+            240
+          ],
+          [
+            "org.springframework.web",
+            227
+          ],
+          [
+            "java.lang.invoke",
+            217
+          ],
+          [
+            "java.lang.String",
+            204
+          ],
+          [
+            "io.micrometer.core",
+            170
+          ],
+          [
+            "org.springframework.util",
+            159
+          ]
+        ]
+      },
+      "plan_page": {
+        "tree": "-> Limit/Offset: 20/500 row(s)  (cost=837 rows=20) (actual time=1.48..1.49 rows=20 loops=1)\n    -> Index lookup on expenses using idx_expenses_user_date (user_id=1) (reverse)  (cost=837 rows=1004) (actual time=0.247..1.47 rows=520 loops=1)\n"
+      },
+      "plan_count": {
+        "tree": "-> Aggregate: count(0)  (cost=202 rows=1) (actual time=0.222..0.222 rows=1 loops=1)\n    -> Covering index lookup on expenses using idx_expenses_user_id (user_id=1)  (cost=102 rows=1004) (actual time=0.0112..0.187 rows=1004 loops=1)\n"
+      },
+      "plan_detail": {
+        "tree": "-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=49e-6..89e-6 rows=1 loops=1)\n"
+      },
+      "plan_daily": {
+        "tree": "-> Aggregate: sum(expenses.amount)  (cost=15.9 rows=1) (actual time=0.0408..0.0409 rows=1 loops=1)\n    -> Index lookup on expenses using idx_expenses_user_date (user_id=1, expense_date=DATE'2026-12-26')  (cost=14.2 rows=17) (actual time=0.0132..0.0366 rows=17 loops=1)\n"
+      },
+      "plan_summary": {
+        "tree": "-> Aggregate: sum(expenses.amount)  (cost=108 rows=1) (actual time=0.18..0.18 rows=1 loops=1)\n    -> Index range scan on expenses using idx_expenses_user_date over (user_id = 1 AND '2026-11-27' <= expense_date <= '2026-12-26'), with index condition: ((expenses.user_id = 1) and (expenses.expense_date between '2026-11-27' and '2026-12-26'))  (cost=97.8 rows=104) (actual time=0.0303..0.17 rows=104 loops=1)\n"
+      },
+      "plan_analytics": {
+        "tree": "-> Index range scan on expenses using idx_expenses_user_date over (user_id = 1 AND '2026-06-27' <= expense_date <= '2026-12-26'), with index condition: ((expenses.user_id = 1) and (expenses.expense_date between '2026-06-27' and '2026-12-26'))  (cost=520 rows=556) (actual time=0.0813..0.881 rows=556 loops=1)\n"
+      },
+      "plan_recent": {
+        "tree": "-> Limit: 5 row(s)  (cost=837 rows=5) (actual time=1.42..1.42 rows=5 loops=1)\n    -> Sort: expenses.expense_date DESC, expenses.created_at DESC, limit input to 5 row(s) per chunk  (cost=837 rows=1004) (actual time=1.42..1.42 rows=5 loops=1)\n        -> Index lookup on expenses using idx_expenses_user_id (user_id=1)  (cost=837 rows=1004) (actual time=0.0532..1.25 rows=1004 loops=1)\n"
+      },
+      "plan_category": {
+        "tree": "-> Aggregate: sum(expenses.amount)  (cost=91.2 rows=1) (actual time=0.163..0.163 rows=1 loops=1)\n    -> Filter: (expenses.category = 'Food')  (cost=86.6 rows=46) (actual time=0.0274..0.155 rows=81 loops=1)\n        -> Index range scan on expenses using idx_expenses_user_date over (user_id = 1 AND '2026-12-01' <= expense_date <= '2026-12-26'), with index condition: ((expenses.user_id = 1) and (expenses.expense_date between '2026-12-01' and '2026-12-26'))  (cost=86.6 rows=92) (actual time=0.0266..0.146 rows=92 loops=1)\n"
+      },
+      "reconciliation": {
+        "expected": 1007438,
+        "stored": 1007438,
+        "missing": 0,
+        "unexpected": 0,
+        "different": 0
+      }
+    }
+  ]
+}
