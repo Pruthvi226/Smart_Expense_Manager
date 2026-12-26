@@ -317,8 +317,8 @@ class ApplicationIntegrationTest {
         long other = register(email()).at("/user/id").asLong();
         LocalDate today = LocalDate.now();
         LocalDate first = today.withDayOfMonth(1);
-        String expenseSql = "INSERT INTO expenses (user_id, title, amount, category, expense_date) VALUES (?, 'Tea', ?, 'Food', ?)";
-        String incomeSql = "INSERT INTO incomes (user_id, source, amount, income_date) VALUES (?, 'Salary', ?, ?)";
+        String expenseSql = "INSERT INTO expenses (user_id, title, amount, category, expense_date, version, created_at) VALUES (?, 'Tea', ?, 'Food', ?, 0, CURRENT_TIMESTAMP)";
+        String incomeSql = "INSERT INTO incomes (user_id, source, amount, income_date, version, created_at) VALUES (?, 'Salary', ?, ?, 0, CURRENT_TIMESTAMP)";
         jdbc.update(expenseSql, other, 9000, today);
         jdbc.update(incomeSql, other, 7000, today);
         jdbc.update(expenseSql, owner, 1000, first.minusMonths(5).minusDays(1));
